@@ -30,6 +30,7 @@ class KDECONNECTCORE_EXPORT Device
     Q_PROPERTY(bool isTrusted READ isTrusted NOTIFY trustedChanged)
     Q_PROPERTY(QStringList supportedPlugins READ supportedPlugins NOTIFY pluginsChanged)
     Q_PROPERTY(bool hasPairingRequests READ hasPairingRequests NOTIFY hasPairingRequestsChanged)
+    Q_PROPERTY(bool waitsForPairing READ waitsForPairing NOTIFY waitsForPairingChanged)
 
 public:
 
@@ -91,6 +92,8 @@ public:
 
     QHostAddress getLocalIpAddress() const;
 
+    bool waitsForPairing() const;
+
 public Q_SLOTS:
     ///sends a @p np packet to the device
     ///virtual for testing purposes.
@@ -113,6 +116,7 @@ private Q_SLOTS:
     void pairStatusChanged(DeviceLink::PairStatus current);
     void addPairingRequest(PairingHandler* handler);
     void removePairingRequest(PairingHandler* handler);
+    void linkPairingError(const QString& error);
 
 Q_SIGNALS:
     Q_SCRIPTABLE void pluginsChanged();
@@ -124,6 +128,7 @@ Q_SIGNALS:
     Q_SCRIPTABLE void statusIconNameChanged();
 
     Q_SCRIPTABLE void hasPairingRequestsChanged(bool hasPairingRequests);
+    Q_SCRIPTABLE void waitsForPairingChanged(bool waitsForPairing);
 
 private: //Methods
     static DeviceType str2type(const QString& deviceType);
@@ -132,6 +137,8 @@ private: //Methods
     void setName(const QString& name);
     void setType(const QString& strtype);
     QString iconForStatus(bool reachable, bool paired) const;
+
+    void setWaitsForPairing(bool value);
 
 private:
     class DevicePrivate;

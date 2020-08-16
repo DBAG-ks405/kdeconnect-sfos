@@ -38,7 +38,9 @@ DeviceDbusInterface::DeviceDbusInterface(const QString& id, QObject* parent)
     connect(this, &OrgKdeKdeconnectDeviceInterface::trustedChanged, this, &DeviceDbusInterface::trustedChangedProxy);
     connect(this, &OrgKdeKdeconnectDeviceInterface::reachableChanged, this, &DeviceDbusInterface::reachableChangedProxy);
     connect(this, &OrgKdeKdeconnectDeviceInterface::nameChanged, this, &DeviceDbusInterface::nameChangedProxy);
+    connect(this, &OrgKdeKdeconnectDeviceInterface::typeChanged, this, &DeviceDbusInterface::typeChangedProxy);
     connect(this, &OrgKdeKdeconnectDeviceInterface::hasPairingRequestsChanged, this, &DeviceDbusInterface::hasPairingRequestsChangedProxy);
+    connect(this, &OrgKdeKdeconnectDeviceInterface::waitsForPairingChanged, this, &DeviceDbusInterface::waitsForPairingChangedProxy);
 }
 
 DeviceDbusInterface::~DeviceDbusInterface()

@@ -55,7 +55,9 @@ class KDECONNECTINTERFACES_EXPORT DeviceDbusInterface
     Q_PROPERTY(bool isReachable READ isReachable NOTIFY reachableChangedProxy)
     Q_PROPERTY(bool isTrusted READ isTrusted NOTIFY trustedChangedProxy)
     Q_PROPERTY(QString name READ name NOTIFY nameChangedProxy)
+    Q_PROPERTY(QString type READ name NOTIFY typeChangedProxy)
     Q_PROPERTY(bool hasPairingRequests READ hasPairingRequests NOTIFY hasPairingRequestsChangedProxy)
+    Q_PROPERTY(bool waitsForPairing READ waitsForPairing NOTIFY waitsForPairingChangedProxy)
 
 public:
     explicit DeviceDbusInterface(const QString& deviceId, QObject* parent = nullptr);
@@ -66,9 +68,11 @@ public:
 
 Q_SIGNALS:
     void nameChangedProxy(const QString& name);
+    void typeChangedProxy(const QString& name);
     void trustedChangedProxy(bool paired);
     void reachableChangedProxy(bool reachable);
     void hasPairingRequestsChangedProxy(bool);
+    void waitsForPairingChangedProxy(bool);
 
 private:
     const QString m_id;

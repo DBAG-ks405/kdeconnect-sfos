@@ -55,6 +55,7 @@ public:
     QSet<QString> m_supportedPlugins;
     QSet<QString> m_allPlugins;
     QSet<PairingHandler *> m_pairRequests;
+    bool m_waitsForPairing = false;
 };
 
 static void warn(const QString& info)
@@ -217,6 +218,8 @@ void Device::requestPair()
         return;
     }
 
+    setWaitsForPairing(true);
+
     for (DeviceLink* dl : qAsConst(d->m_deviceLinks)) {
         dl->userRequestsPair();
     }
@@ -228,6 +231,7 @@ void Device::unpair()
         dl->userRequestsUnpair();
     }
     KdeConnectConfig::instance().removeTrustedDevice(id());
+    setWaitsForPairing(false);
     Q_EMIT trustedChanged(false);
 }
 
@@ -242,6 +246,7 @@ void Device::pairStatusChanged(DeviceLink::PairStatus status)
             }
         }
     } else {
+        setWaitsForPairing(false);
         KdeConnectConfig::instance().addTrustedDevice(id(), name(), type());
     }
 
@@ -307,7 +312,7 @@ void Device::addLink(const NetworkPacket& identityPacket, DeviceLink* link)
     connect(link, &DeviceLink::pairStatusChanged, this, &Device::pairStatusChanged);
     connect(link, &DeviceLink::pairingRequest, this, &Device::addPairingRequest);
     connect(link, &DeviceLink::pairingRequestExpired, this, &Device::removePairingRequest);
-    connect(link, &DeviceLink::pairingError, this, &Device::pairingError);
+    connect(link, &DeviceLink::pairingError, this, &Device::linkPairingError);
 }
 
 void Device::addPairingRequest(PairingHandler* handler)
@@ -328,9 +333,20 @@ void Device::removePairingRequest(PairingHandler* handler)
         Q_EMIT hasPairingRequestsChanged(!d->m_pairRequests.isEmpty());
 }
 
+void Device::linkPairingError(const QString &error)
+{
+    setWaitsForPairing(false);
+    Q_EMIT pairingError(error);
+}
+
 bool Device::hasPairingRequests() const
 {
     return !d->m_pairRequests.isEmpty();
+}
+
+bool Device::waitsForPairing() const
+{
+    return d->m_waitsForPairing;
 }
 
 void Device::acceptPairing()
@@ -504,6 +520,14 @@ void Device::setType(const QString& strtype)
         d->m_deviceType = type;
         KdeConnectConfig::instance().setDeviceProperty(d->m_deviceId, QStringLiteral("type"), strtype);
         Q_EMIT typeChanged(strtype);
+    }
+}
+
+void Device::setWaitsForPairing(bool value)
+{
+    if (d->m_waitsForPairing != value) {
+        d->m_waitsForPairing = value;
+        Q_EMIT waitsForPairingChanged(value);
     }
 }
 
