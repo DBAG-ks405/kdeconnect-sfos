@@ -502,10 +502,15 @@ void LanLinkProvider::configureSslSocket(QSslSocket* socket, const QString& devi
 
     if (isDeviceTrusted) {
         QString certString = KdeConnectConfig::instance().getDeviceProperty(deviceId, QStringLiteral("certificate"), QString());
-        sslConfig.setCaCertificates({QSslCertificate(certString.toLatin1())});
+        QSslCertificate peerCert(certString.toLatin1());
+        sslConfig.setCaCertificates({peerCert});
         sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
+        socket->setPeerVerifyName(peerCert.subjectInfo(QSslCertificate::CommonName).constFirst());
+        qCDebug(KDECONNECT_CORE) << "TRUSTED" << deviceId << peerCert.subjectInfo(QSslCertificate::CommonName).constFirst();
     } else {
         sslConfig.setPeerVerifyMode(QSslSocket::QueryPeer);
+        socket->setPeerVerifyName(deviceId); // TODO: is not the right name
+        qCDebug(KDECONNECT_CORE) << "UNTRUSTED" << deviceId;
     }
     socket->setSslConfiguration(sslConfig);
     socket->setPeerVerifyName(deviceId);
