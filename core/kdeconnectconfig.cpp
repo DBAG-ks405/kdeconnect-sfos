@@ -27,6 +27,13 @@
 
 const QFile::Permissions strictPermissions = QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser;
 
+#ifdef SAILFISHOS
+const static QString CONFIG_DIR_NAME = QStringLiteral("harbour-sailfishconnect");
+#else
+const static QString CONFIG_DIR_NAME = QStringLiteral("kdeconnect");
+#endif
+
+
 struct KdeConnectConfigPrivate {
 
     // The Initializer object sets things up, and also does cleanup when it goes out of scope
@@ -156,7 +163,7 @@ QSslCertificate KdeConnectConfig::certificate()
 QDir KdeConnectConfig::baseConfigDir()
 {
     QString configPath = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    QString kdeconnectConfigPath = QDir(configPath).absoluteFilePath(QStringLiteral("kdeconnect"));
+    QString kdeconnectConfigPath = QDir(configPath).absoluteFilePath(CONFIG_DIR_NAME);
     return QDir(kdeconnectConfigPath);
 }
 
