@@ -41,6 +41,16 @@ void RemoteControlPlugin::sendCommand(const QString &name, bool val)
     sendPacket(np);
 }
 
+void RemoteControlPlugin::scroll(int x, int y)
+{
+    NetworkPacket np(PACKET_TYPE_MOUSEPAD_REQUEST, {
+        {QStringLiteral("dx"), x},
+        {QStringLiteral("dy"), y},
+        {QStringLiteral("scroll"), true},
+    });
+    sendPacket(np);
+}
+
 QString RemoteControlPlugin::dbusPath() const
 {
     return QStringLiteral("/modules/kdeconnect/devices/") + device()->id() + QStringLiteral("/remotecontrol");

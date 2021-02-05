@@ -29,6 +29,7 @@ public:
 
     Q_SCRIPTABLE void moveCursor(const QPoint &p);
     Q_SCRIPTABLE void sendCommand(const QString &name, bool val);
+    Q_SCRIPTABLE void scroll(int x, int y);
 };
 
 #endif
