@@ -6,6 +6,8 @@
 
 #include "remotecommandsplugin.h"
 
+#include <QJsonDocument>
+#include <QLoggingCategory>
 #include <KPluginFactory>
 
 #include <core/networkpacket.h>
@@ -30,7 +32,15 @@ bool RemoteCommandsPlugin::receivePacket(const NetworkPacket& np)
 {
     if (np.has(QStringLiteral("commandList"))) {
         m_canAddCommand = np.get<bool>(QStringLiteral("canAddCommand"));
-        setCommands(np.get<QByteArray>(QStringLiteral("commandList")));
+
+        QByteArray commands = np.get<QByteArray>(QStringLiteral("commandList"));
+        if (!commands.isEmpty()) {
+            setCommands(commands);
+        } else {
+            // TODO: Workaround for GSConnect -> upstream to GSConnect
+            setCommands(QJsonDocument::fromVariant(np.get<QVariantMap>(QStringLiteral("commandList"))).toJson(QJsonDocument::Compact));
+        }
+        
         return true;
     }
 
