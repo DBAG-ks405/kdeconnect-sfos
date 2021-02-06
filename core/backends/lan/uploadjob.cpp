@@ -39,8 +39,6 @@ void UploadJob::start()
         return;
     }
 
-    connect(m_input.data(), &QIODevice::aboutToClose, this, &UploadJob::aboutToClose);
-    
     bytesUploaded = 0;
     setProcessedAmount(Bytes, bytesUploaded);
     
@@ -52,15 +50,13 @@ void UploadJob::start()
 void UploadJob::uploadNextPacket()
 {
     qint64 bytesAvailable = m_input->bytesAvailable();
-
-    if ( bytesAvailable > 0) {
-        qint64 bytesToSend = qMin(m_input->bytesAvailable(), (qint64)4096);
+    if (bytesAvailable > 0) {
+        qint64 bytesToSend = qMin(bytesAvailable, (qint64)4096);
         bytesUploading = m_socket->write(m_input->read(bytesToSend));
-    }
-    
-    if (bytesAvailable <= 0 || bytesUploading < 0) {
-        m_input->close();
-        disconnect(m_socket, &QSslSocket::encryptedBytesWritten, this, &UploadJob::encryptedBytesWritten);
+
+        if (bytesUploading < 0) {
+            disconnect(m_socket, &QSslSocket::encryptedBytesWritten, this, &UploadJob::encryptedBytesWritten);
+        }
     }
 }
 
@@ -72,19 +68,17 @@ void UploadJob::encryptedBytesWritten(qint64 bytes)
         bytesUploaded += bytesUploading;
         setProcessedAmount(Bytes, bytesUploaded);
     
-        uploadNextPacket();
+        if (m_input->bytesAvailable()) {
+            uploadNextPacket();
+        } else {
+            m_socket->disconnectFromHost();
+            emitResult();
+        }
     }
 }
 
-void UploadJob::aboutToClose()
-{
-    m_socket->disconnectFromHost();
-    emitResult();
-}
-
 bool UploadJob::stop() {
-    m_input->close();
-    
+    m_socket->disconnectFromHost();
     return true;
 }
 

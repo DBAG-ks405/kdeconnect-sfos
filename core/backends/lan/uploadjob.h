@@ -38,10 +38,9 @@ private:
     const static quint16 MIN_PORT = 1739;
     const static quint16 MAX_PORT = 1764;
     
-private Q_SLOTS:
+private:
     void uploadNextPacket();
     void encryptedBytesWritten(qint64 bytes);
-    void aboutToClose();
 };
 
 #endif // UPLOADJOB_H
