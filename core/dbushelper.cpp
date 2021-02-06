@@ -7,7 +7,7 @@
 #include "dbushelper.h"
 #include "core_debug.h"
 
-#include <QRegExp>
+#include <QRegularExpression>
 #include <QProcess>
 #include <QDebug>
 #include <QUrl>
@@ -18,7 +18,6 @@
 #include "kdeconnectconfig.h"
 
 #ifdef Q_OS_MAC
-#include <QRegularExpression>
 #include <QRegularExpressionMatch>
 #endif
 
@@ -42,8 +41,8 @@ static DBusInstancePrivate dbusInstance;
 
 void filterNonExportableCharacters(QString& s)
 {
-    static QRegExp regexp(QStringLiteral("[^A-Za-z0-9_]"), Qt::CaseSensitive, QRegExp::Wildcard);
-    s.replace(regexp,QLatin1String("_"));
+    static const QRegularExpression regexp(QStringLiteral("[^A-Za-z0-9_]"));
+    s.replace(regexp, QLatin1String("_"));
 }
 
 QDBusConnection sessionBus()
