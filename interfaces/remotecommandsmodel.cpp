@@ -70,16 +70,17 @@ void RemoteCommandsModel::refreshCommandList()
         return;
     }
 
-    clearCommands();
+    beginResetModel();
+
+    m_commandList.clear();
 
     if (!m_dbusInterface->isValid()) {
         qCWarning(KDECONNECT_INTERFACES) << "dbus interface not valid";
+        endResetModel();
         return;
     }
 
     const auto cmds = QJsonDocument::fromJson(m_dbusInterface->commands()).object();
-
-    beginResetModel();
 
     for (auto it = cmds.constBegin(), itEnd = cmds.constEnd(); it!=itEnd; ++it) {
         const QJsonObject cont = it->toObject();
