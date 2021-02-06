@@ -34,8 +34,8 @@ bool RemoteSystemVolumePlugin::receivePacket(const NetworkPacket& np)
 {
 
     if (np.has(QStringLiteral("sinkList"))) {
-        QJsonDocument document(np.get<QJsonArray>(QStringLiteral("sinkList")));
-        m_sinks = document.toJson();
+        QJsonDocument sinkList = QJsonDocument::fromVariant(np.body().value(QStringLiteral("sinkList")));
+        m_sinks = sinkList.toJson();
         Q_EMIT sinksChanged();
     } else {
 
