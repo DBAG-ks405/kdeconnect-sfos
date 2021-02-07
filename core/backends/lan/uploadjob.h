@@ -41,6 +41,7 @@ private:
 private:
     void uploadNextPacket();
     void encryptedBytesWritten(qint64 bytes);
+    void disconnected();
 };
 
 #endif // UPLOADJOB_H

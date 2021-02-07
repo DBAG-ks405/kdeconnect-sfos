@@ -43,6 +43,7 @@ void UploadJob::start()
     setProcessedAmount(Bytes, bytesUploaded);
     
     connect(m_socket, &QSslSocket::encryptedBytesWritten, this, &UploadJob::encryptedBytesWritten);
+    connect(m_socket, &QSslSocket::disconnected, this, &UploadJob::disconnected);
         
     uploadNextPacket();
 }
@@ -72,9 +73,13 @@ void UploadJob::encryptedBytesWritten(qint64 bytes)
             uploadNextPacket();
         } else {
             m_socket->disconnectFromHost();
-            emitResult();
         }
     }
+}
+
+void UploadJob::disconnected()
+{
+    emitResult();
 }
 
 bool UploadJob::stop() {
