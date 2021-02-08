@@ -349,14 +349,16 @@ void KdeConnectConfig::generateCertificate(const QString& certPath)
     QDateTime endTime = startTime.addYears(10);
     QCA::CertificateInfo certificateInfo;
     certificateInfo.insert(QCA::CommonName, uuid);
-    certificateInfo.insert(QCA::Organization,QStringLiteral("KDE"));
-    certificateInfo.insert(QCA::OrganizationalUnit,QStringLiteral("Kde connect"));
+    certificateInfo.insert(QCA::Organization, QStringLiteral("KDE"));
+    certificateInfo.insert(QCA::OrganizationalUnit, QStringLiteral("Kde connect"));
     certificateOptions.setInfo(certificateInfo);
     certificateOptions.setFormat(QCA::PKCS10);
     certificateOptions.setSerialNumber(QCA::BigInteger(10));
     certificateOptions.setValidityPeriod(startTime, endTime);
+    certificateOptions.setAsCA(0);
 
-    d->m_certificate = QSslCertificate(QCA::Certificate(certificateOptions, d->m_privateKey).toPEM().toLatin1());
+    QCA::Certificate certificate{certificateOptions, d->m_privateKey};
+    d->m_certificate = QSslCertificate(certificate.toPEM().toLatin1());
 
     QFile cert(certPath);
     if (!cert.open(QIODevice::ReadWrite | QIODevice::Truncate))  {
