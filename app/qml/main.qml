@@ -17,6 +17,12 @@ Kirigami.ApplicationWindow
     width: 900
     height: 500
 
+    onWideScreenChanged: {
+        if (wideScreen) {
+            drawer.open()
+        }
+    }
+
     Kirigami.Action {
         id: findDevicesAction
         text: i18nd("kdeconnect-app", "Find devices...")
@@ -35,41 +41,47 @@ Kirigami.ApplicationWindow
         modal: !root.wideScreen
         handleVisible: !root.wideScreen
 
-        topContent: RowLayout {
-            width: parent.width
-            DBusProperty {
-                id: announcedNameProperty
-                object: DaemonDbusInterface
-                read: "announcedName"
-                defaultValue: ""
-            }
+        header: Kirigami.AbstractApplicationHeader {
+            topPadding: Kirigami.Units.smallSpacing
+            bottomPadding: Kirigami.Units.smallSpacing
+            leftPadding: Kirigami.Units.smallSpacing
+            rightPadding: Kirigami.Units.smallSpacing
+            contentItem: RowLayout {
+                anchors.fill: parent
+                spacing: Kirigami.Units.smallSpacing
 
-            TextField {
-                id: nameField
-                visible: false
-                Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.smallSpacing
-                text: announcedNameProperty.value
-                onAccepted: {
-                    DaemonDbusInterface.setAnnouncedName(text)
-                    text = Qt.binding(function() {return announcedNameProperty.value})
+                DBusProperty {
+                    id: announcedNameProperty
+                    object: DaemonDbusInterface
+                    read: "announcedName"
+                    defaultValue: ""
                 }
-            }
 
-            Label {
-                text: announcedNameProperty.value
-                visible: !nameField.visible
-                Layout.fillWidth: true
-                elide: Qt.ElideRight
-                font.pointSize: 18
-                Layout.leftMargin: Kirigami.Units.smallSpacing
-            }
+                TextField {
+                    id: nameField
+                    visible: false
+                    Layout.fillWidth: true
+                    text: announcedNameProperty.value
+                    onAccepted: {
+                        DaemonDbusInterface.setAnnouncedName(text)
+                        text = Qt.binding(function() {return announcedNameProperty.value})
+                    }
+                }
 
-            Button {
-                icon.name: nameField.visible ? "dialog-ok-apply" : "entry-edit"
-                onClicked: {
-                    nameField.visible = !nameField.visible
-                    nameField.accepted()
+                Kirigami.Heading {
+                    level: 1
+                    text: announcedNameProperty.value
+                    Layout.fillWidth: true
+                    visible: !nameField.visible
+                    elide: Qt.ElideRight
+                }
+
+                Button {
+                    icon.name: nameField.visible ? "dialog-ok-apply" : "entry-edit"
+                    onClicked: {
+                        nameField.visible = !nameField.visible
+                        nameField.accepted()
+                    }
                 }
             }
         }

@@ -75,17 +75,25 @@
 /**
  * Packet sent to request a message be sent
  *
- * This will almost certainly need to be replaced or augmented to support MMS,
- * but be sure the Android side remains compatible with old desktop apps!
- *
  * The body should look like so:
- * { "sendSms": true,
- *   "addresses": <List of Addresses>
- *   "messageBody": "Hi mom!",
- *   "sub_id": "3859358340534"
+ * {
+ *   "version": 2,                     // The version of the packet being sent. Compare to SMS_REQUEST_PACKET_VERSION before attempting to handle.
+ *   "addresses": <List<Addresses>>,   // The one or many targets of this message
+ *   "messageBody": "Hi mom!",         // Plain-text string to be sent as the body of the message
+ *   "attachments": <List<Attachment>>,// Send one or more attachments with this message. See AttachmentContainer documentation for formatting. (Optional)
+ *   "sub_id": 3859358340534           // Some magic number which tells Android which SIM card to use (Optional, if omitted, sends with the default SIM card)
  * }
+ *
+ * An AttachmentContainer object looks like:
+ * {
+ *   "fileName": <String>             // Name of the file
+ *   "base64EncodedFile": <String>    // Base64 encoded file
+ *   "mimeType": <String>             // File type (eg: image/jpg, video/mp4 etc.)
+ * }
+ *
  */
 #define PACKET_TYPE_SMS_REQUEST QStringLiteral("kdeconnect.sms.request")
+#define SMS_REQUEST_PACKET_VERSION 2 // We *send* packets of this version
 
 /**
  * Packet sent to request the most-recent message in each conversations on the device
@@ -97,13 +105,38 @@
 /**
  * Packet sent to request all the messages in a particular conversation
  *
- * The body should contain the key "threadID" mapping to the threadID being requested
- * For example:
- * { "threadID": 203 }
+ * The following fields are available:
+ * "threadID": <long>            // (Required) ThreadID to request
+ * "rangeStartTimestamp": <long> // (Optional) Millisecond epoch timestamp indicating the start of the range from which to return messages
+ * "numberToRequest": <long>     // (Optional) Number of messages to return, starting from rangeStartTimestamp.
+ *                               // May return fewer than expected if there are not enough or more than expected if many
+ *                               // messages have the same timestamp.
  */
 #define PACKET_TYPE_SMS_REQUEST_CONVERSATION QStringLiteral("kdeconnect.sms.request_conversation")
 
+/**
+ * Packet sent to request an attachment file in a particular message of a conversation
+ *
+ * The body should look like so:
+ * "part_id": <long>                 // Part id of the attachment
+ * "unique_identifier": <String>     // It can be any hash code or unique name of the file
+ */
+#define PACKET_TYPE_SMS_REQUEST_ATTACHMENT QStringLiteral("kdeconnect.sms.request_attachment")
+
+/**
+ * Packet used to send original attachment file from mms database to desktop
+ * <p>
+ * The following fields are available:
+ * "thread_id": <long>      // Thread to which the attachment belongs
+ * "filename": <String>     // Name of the attachment file in the database
+ */
+#define PACKET_TYPE_SMS_ATTACHMENT_FILE QStringLiteral("kdeconnect.sms.attachment_file")
+
 Q_DECLARE_LOGGING_CATEGORY(KDECONNECT_PLUGIN_SMS)
+
+#define CODEC_NAME "CP1251"
+
+class QTextCodec;
 
 class Q_DECL_EXPORT SmsPlugin
     : public KdeConnectPlugin
@@ -121,7 +154,7 @@ public:
     QString dbusPath() const override;
 
 public Q_SLOTS:
-    Q_SCRIPTABLE void sendSms(const QVariantList& addresses, const QString& messageBody, const qint64 subID = -1);
+    Q_SCRIPTABLE void sendSms(const QVariantList& addresses, const QString& textMessage, const QVariantList& attachmentUrls, const qint64 subID = -1);
 
     /**
      * Send a request to the remote for all of its conversations
@@ -131,11 +164,24 @@ public Q_SLOTS:
     /**
      * Send a request to the remote for a particular conversation
      *
-     * TODO: Make interface capable of requesting limited window of messages
+     * @param conversationID The conversation to query
+     * @param rangeStartTimestamp Return messages with timestamp >= this value. Value <= 0 indicates no limit.
+     * @param numberToRequest Request this many messages. May return more, may return less. Value <= 0 indicates no limit.
      */
-    Q_SCRIPTABLE void requestConversation(const qint64& conversationID) const;
+    Q_SCRIPTABLE void requestConversation(const qint64 conversationID, const qint64 rangeStartTimestamp = -1, const qint64 numberToRequest = -1) const;
 
     Q_SCRIPTABLE void launchApp();
+
+    /**
+     * Send a request to the remote device for a particulr attachment file
+     */
+    Q_SCRIPTABLE void requestAttachment(const qint64& partID, const QString& uniqueIdentifier);
+
+    /**
+     * Searches the requested file in the application's cache directory,
+     * if not found then sends the request to remote device
+     */
+    Q_SCRIPTABLE void getAttachment(const qint64& partID, const QString& uniqueIdentifier);
 
 private:
 
@@ -149,8 +195,19 @@ private:
      */
     bool handleBatchMessages(const NetworkPacket& np);
 
+    /**
+     * Handle a packet of type PACKET_TYPE_SMS_ATTACHMENT_FILE which contains an attachment file
+     */
+    bool handleSmsAttachmentFile(const NetworkPacket& np);
+
+    /**
+     * Encode a local file so it can be sent to the remote device as part of an MMS message.
+     */
+    Attachment createAttachmentFromUrl(const QString& url);
+
     QDBusInterface m_telepathyInterface;
     ConversationsDbusInterface* m_conversationInterface;
+    QTextCodec *m_codec;
 };
 
 #endif

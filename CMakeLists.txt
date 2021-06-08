@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.0)
 
-project(kdeconnect)
+# KDE Release Service Version, managed by release script
+set (RELEASE_SERVICE_VERSION_MAJOR "21")
+set (RELEASE_SERVICE_VERSION_MINOR "04")
+set (RELEASE_SERVICE_VERSION_MICRO "1")
+set (RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE_VERSION_MINOR}.${RELEASE_SERVICE_VERSION_MICRO}")
+
+project(kdeconnect VERSION ${RELEASE_SERVICE_VERSION})
 
 if (SAILFISHOS)
     set(KF5_MIN_VERSION "5.36.0")
@@ -29,7 +35,7 @@ endif()
 
 include(KDEConnectMacros.cmake)
 
-ecm_setup_version(1.4.0
+ecm_setup_version(${RELEASE_SERVICE_VERSION}
     VARIABLE_PREFIX KDECONNECT
     VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/kdeconnect-version.h
 )
@@ -79,7 +85,10 @@ endif()
 
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING -DQT_NO_KEYWORDS -DQT_NO_CAST_FROM_ASCII)
 
-find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick Network Multimedia)
+find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick QuickControls2 Network Multimedia)
+if (UNIX AND NOT APPLE)
+    find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS X11Extras)
+endif()
 find_package(KF5 ${KF5_MIN_VERSION} REQUIRED COMPONENTS ${KF5_REQUIRED_COMPONENTS})
 if (KF5_OPTIONAL_COMPONENTS)
     find_package(KF5 ${KF5_MIN_VERSION} COMPONENTS ${KF5_OPTIONAL_COMPONENTS})
@@ -99,7 +108,8 @@ add_subdirectory(plugins)
 add_subdirectory(interfaces)
 
 if (NOT SAILFISHOS)
-    add_subdirectory(icon)
+
+    add_subdirectory(icons)
     add_subdirectory(data)
     add_subdirectory(cli)
     add_subdirectory(declarativeplugin)

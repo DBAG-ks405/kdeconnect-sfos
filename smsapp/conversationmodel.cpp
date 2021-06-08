@@ -73,6 +73,8 @@ void ConversationModel::setDeviceId(const QString& deviceId)
     connect(m_conversationsInterface, SIGNAL(conversationLoaded(qint64, quint64)), this, SLOT(handleConversationLoaded(qint64, quint64)));
     connect(m_conversationsInterface, SIGNAL(conversationCreated(QDBusVariant)), this, SLOT(handleConversationCreated(QDBusVariant)));
 
+    connect(m_conversationsInterface, SIGNAL(attachmentReceived(QString, QString)), this, SIGNAL(filePathReceived(QString, QString)));
+
     QQmlApplicationEngine* engine = qobject_cast<QQmlApplicationEngine*>(QQmlEngine::contextForObject(this)->engine());
     m_thumbnailsProvider = dynamic_cast<ThumbnailsProvider*>(engine->imageProvider(QStringLiteral("thumbnailsProvider")));
 
@@ -84,13 +86,18 @@ void ConversationModel::setAddressList(const QList<ConversationAddress>& address
     m_addressList = addressList;
 }
 
-void ConversationModel::sendReplyToConversation(const QString& message)
+bool ConversationModel::sendReplyToConversation(const QString& textMessage, QList<QUrl> attachmentUrls)
 {
-    //qCDebug(KDECONNECT_SMS_CONVERSATION_MODEL) << "Trying to send" << message << "to conversation with ID" << m_threadId;
-    m_conversationsInterface->replyToConversation(m_threadId, message);
+    QVariantList fileUrls;
+    for (const auto& url : attachmentUrls) {
+        fileUrls << QVariant::fromValue(url.toLocalFile());
+    }
+
+    m_conversationsInterface->replyToConversation(m_threadId, textMessage, fileUrls);
+    return true;
 }
 
-void ConversationModel::startNewConversation(const QString& message, const QList<ConversationAddress>& addressList)
+bool ConversationModel::startNewConversation(const QString& textMessage, const QList<ConversationAddress>& addressList, QList<QUrl> attachmentUrls)
 {
     QVariantList addresses;
 
@@ -98,7 +105,13 @@ void ConversationModel::startNewConversation(const QString& message, const QList
         addresses << QVariant::fromValue(address);
     }
 
-    m_conversationsInterface->sendWithoutConversation(addresses, message);
+    QVariantList fileUrls;
+    for (const auto& url : attachmentUrls) {
+        fileUrls << QVariant::fromValue(url.toLocalFile());
+    }
+
+    m_conversationsInterface->sendWithoutConversation(addresses, textMessage, fileUrls);
+    return true;
 }
 
 void ConversationModel::requestMoreMessages(const quint32& howMany)
@@ -213,4 +226,9 @@ QString ConversationModel::getCharCountInfo(const QString& message) const
         // Do not show anything
         return QString();
     }
+}
+
+void ConversationModel::requestAttachmentPath(const qint64& partID, const QString& uniqueIdentifier)
+{
+    m_conversationsInterface->requestAttachmentFile(partID, uniqueIdentifier);
 }

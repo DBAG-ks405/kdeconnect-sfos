@@ -42,6 +42,7 @@ public:
     bool linkShouldBeKeptAlive() override;
 
     QHostAddress hostAddress() const;
+    QSslCertificate certificate() const override;
 
 private Q_SLOTS:
     void dataReceived();
@@ -49,7 +50,6 @@ private Q_SLOTS:
 private:
     SocketLineReader* m_socketLineReader;
     ConnectionStarted m_connectionSource;
-    QHostAddress m_hostAddress;
     QPointer<CompositeUploadJob> m_compositeUploadJob;
 };
 

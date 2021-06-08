@@ -22,7 +22,6 @@ QMap<QString, ConversationsDbusInterface*> ConversationsDbusInterface::liveConve
 ConversationsDbusInterface::ConversationsDbusInterface(KdeConnectPlugin* plugin)
     : QDBusAbstractAdaptor(const_cast<Device*>(plugin->device()))
     , m_device(plugin->device()->id())
-    , m_plugin(plugin)
     , m_lastId(0)
     , m_smsInterface(m_device)
 {
@@ -92,6 +91,11 @@ void ConversationsDbusInterface::requestConversation(const qint64& conversationI
             this, &ConversationsDbusInterface::conversationUpdated,
             Qt::QueuedConnection);
     worker->work();
+}
+
+void ConversationsDbusInterface::requestAttachmentFile(const qint64& partID, const QString& uniqueIdentifier)
+{
+    m_smsInterface.getAttachment(partID, uniqueIdentifier);
 }
 
 void ConversationsDbusInterface::addMessages(const QList<ConversationMessage> &messages)
@@ -165,14 +169,27 @@ void ConversationsDbusInterface::updateConversation(const qint64& conversationID
     }
     qCDebug(KDECONNECT_CONVERSATIONS) << "Requesting conversation with ID" << conversationID << "from remote";
     conversationsWaitingForMessages.insert(conversationID);
-    m_smsInterface.requestConversation(conversationID);
+
+    // Request a window of messages
+    qint64 rangeStartTimestamp;
+    qint64 numberToRequest;
+    if (m_conversations.contains(conversationID) && m_conversations[conversationID].count() > 0) {
+        rangeStartTimestamp = m_conversations[conversationID].first().date(); // Request starting from the oldest-available message
+        numberToRequest = m_conversations[conversationID].count(); // Request an increasing number of messages by requesting more equal to the amount we have
+    } else {
+        rangeStartTimestamp = -1; // Value < 0 indicates to return the newest messages
+        numberToRequest = MIN_NUMBER_TO_REQUEST; // Start off with a small batch
+    }
+    if (numberToRequest < MIN_NUMBER_TO_REQUEST) { numberToRequest = MIN_NUMBER_TO_REQUEST; }
+    m_smsInterface.requestConversation(conversationID, rangeStartTimestamp, numberToRequest);
+
     while (conversationsWaitingForMessages.contains(conversationID)) {
         waitingForMessages.wait(&waitingForMessagesLock);
     }
     waitingForMessagesLock.unlock();
 }
 
-void ConversationsDbusInterface::replyToConversation(const qint64& conversationID, const QString& message)
+void ConversationsDbusInterface::replyToConversation(const qint64& conversationID, const QString& message, const QVariantList& attachmentUrls)
 {
     const auto messagesList = m_conversations[conversationID];
     if (messagesList.isEmpty()) {
@@ -187,11 +204,11 @@ void ConversationsDbusInterface::replyToConversation(const qint64& conversationI
         addresses << QVariant::fromValue(address);
     }
 
-    m_smsInterface.sendSms(addresses, message, messagesList.first().subID());
+    m_smsInterface.sendSms(addresses, message, attachmentUrls, messagesList.first().subID());
 }
 
-void ConversationsDbusInterface::sendWithoutConversation(const QVariantList& addresses, const QString& message) {
-    m_smsInterface.sendSms(addresses, message);
+void ConversationsDbusInterface::sendWithoutConversation(const QVariantList& addresses, const QString& message, const QVariantList& attachmentUrls) {
+    m_smsInterface.sendSms(addresses, message, attachmentUrls);
 }
 
 void ConversationsDbusInterface::requestAllConversationThreads()
@@ -203,4 +220,8 @@ void ConversationsDbusInterface::requestAllConversationThreads()
 QString ConversationsDbusInterface::newId()
 {
     return QString::number(++m_lastId);
+}
+
+void ConversationsDbusInterface::attachmentDownloaded(const QString& filePath, const QString& fileName) {
+    Q_EMIT attachmentReceived(filePath, fileName);
 }

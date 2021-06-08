@@ -15,26 +15,32 @@
 
 #include <core/daemon.h>
 
-#include "batterydbusinterface.h"
 #include "plugin_battery_debug.h"
 
 K_PLUGIN_CLASS_WITH_JSON(BatteryPlugin, "kdeconnect_battery.json")
 
 BatteryPlugin::BatteryPlugin(QObject* parent, const QVariantList& args)
     : KdeConnectPlugin(parent, args)
-    , batteryDbusInterface(new BatteryDbusInterface(device()))
 {
+}
 
-    //TODO: Our protocol should support a dynamic number of batteries.
-    //Solid::DeviceNotifier *notifier = Solid::DeviceNotifier::instance();
+int BatteryPlugin::charge() const
+{
+    return m_charge;
+}
 
+bool BatteryPlugin::isCharging() const
+{
+    return m_isCharging;
 }
 
 void BatteryPlugin::connected()
 {
+    // We've just connected. Request battery information from the remote device...
     NetworkPacket np(PACKET_TYPE_BATTERY_REQUEST, {{QStringLiteral("request"),true}});
     sendPacket(np);
 
+    // ...and then figure out whether we have any batteries
     const auto batteryDevice = Solid::DeviceInterface::Type::Battery;
     const auto primary = Solid::Battery::BatteryType::PrimaryBattery;
 
@@ -47,18 +53,22 @@ void BatteryPlugin::connected()
         return;
     }
 
+    // Ok, there's at least one. Let's assume it will remain attached (for most laptops
+    // and desktops, this is a safe assumption).
     const Solid::Battery* chosen = batteries.first().as<Solid::Battery>();
 
-    connect(chosen, &Solid::Battery::chargeStateChanged, this, &BatteryPlugin::chargeChanged);
-    connect(chosen, &Solid::Battery::chargePercentChanged, this, &BatteryPlugin::chargeChanged);
+    connect(chosen, &Solid::Battery::chargeStateChanged, this, &BatteryPlugin::slotChargeChanged);
+    connect(chosen, &Solid::Battery::chargePercentChanged, this, &BatteryPlugin::slotChargeChanged);
 
     // Explicitly send the current charge
-    chargeChanged();
+    slotChargeChanged();
 }
 
-void BatteryPlugin::chargeChanged()
+void BatteryPlugin::slotChargeChanged()
 {
-
+    // Note: the NetworkPacket sent at the end of this method can reflect MULTIPLE batteries.
+    // We average the total charge against the total number of batteries, which in practice
+    // seems to work out ok.
     bool isAnyBatteryCharging = false;
     int batteryQuantity = 0;
     int cumulativeCharge = 0;
@@ -71,8 +81,8 @@ void BatteryPlugin::chargeChanged()
     for (auto device : batteries) {
         const Solid::Battery* battery = device.as<Solid::Battery>();
 
-        // Don't look at batteries that have been detached
-        if (battery->isPresent()) {
+        // Don't look at batteries that can be easily detached
+        if (battery->isPowerSupply()) {
             batteryQuantity++;
             cumulativeCharge += battery->chargePercent();
             if (battery->chargeState() == Solid::Battery::ChargeState::Charging) {
@@ -92,13 +102,12 @@ void BatteryPlugin::chargeChanged()
     // Prepare an outgoing network packet
     NetworkPacket status(PACKET_TYPE_BATTERY, {{}});
     status.set(QStringLiteral("isCharging"), isAnyBatteryCharging);
-    status.set(QStringLiteral("currentCharge"), cumulativeCharge / batteryQuantity);
+    const int charge = cumulativeCharge / batteryQuantity;
+    status.set(QStringLiteral("currentCharge"), charge);
     // FIXME: In future, we should consider sending an array of battery objects
     status.set(QStringLiteral("batteryQuantity"), batteryQuantity);
-    // We consider primary battery to be low if it will only last for 5 minutes or
-    // less. This doesn't necessarily work if (for example) Solid finds multiple
-    // batteries.
-    if (chosen->remainingTime() < 600 && chosen->chargeState() == Solid::Battery::ChargeState::Discharging) {
+    // We consider the primary battery to be low if it's below 15%
+    if (charge <= 15 && chosen->chargeState() == Solid::Battery::ChargeState::Discharging) {
         status.set(QStringLiteral("thresholdEvent"), (int)ThresholdBatteryLow);
     } else {
         status.set(QStringLiteral("thresholdEvent"), (int)ThresholdNone);
@@ -106,35 +115,24 @@ void BatteryPlugin::chargeChanged()
     sendPacket(status);
 }
 
-BatteryPlugin::~BatteryPlugin()
-{
-    //FIXME: Qt dbus does not allow to remove an adaptor! (it causes a crash in
-    // the next dbus access to its parent). The implication of not deleting this
-    // is that disabling the plugin does not remove the interface (that will
-    // return outdated values) and that enabling it again instantiates a second
-    // adaptor. This is also a memory leak until the entire device is destroyed.
-
-    //batteryDbusInterface->deleteLater();
-}
-
 bool BatteryPlugin::receivePacket(const NetworkPacket& np)
 {
-    bool isCharging = np.get<bool>(QStringLiteral("isCharging"), false);
-    int currentCharge = np.get<int>(QStringLiteral("currentCharge"), -1);
-    int thresholdEvent = np.get<int>(QStringLiteral("thresholdEvent"), (int)ThresholdNone);
+    m_isCharging = np.get<bool>(QStringLiteral("isCharging"), false);
+    m_charge = np.get<int>(QStringLiteral("currentCharge"), -1);
+    const int thresholdEvent = np.get<int>(QStringLiteral("thresholdEvent"), (int)ThresholdNone);
 
-    if (batteryDbusInterface->charge() != currentCharge
-        || batteryDbusInterface->isCharging() != isCharging
-    ) {
-        batteryDbusInterface->updateValues(isCharging, currentCharge);
-    }
+    Q_EMIT refreshed(m_isCharging, m_charge);
 
-    if ( thresholdEvent == ThresholdBatteryLow && !isCharging ) {
-        Daemon::instance()->sendSimpleNotification(QStringLiteral("batteryLow"), i18nc("device name: low battery", "%1: Low Battery", device()->name()), i18n("Battery at %1%", currentCharge), QStringLiteral("battery-040"));
+    if (thresholdEvent == ThresholdBatteryLow && !m_isCharging) {
+        Daemon::instance()->sendSimpleNotification(QStringLiteral("batteryLow"), i18nc("device name: low battery", "%1: Low Battery", device()->name()), i18n("Battery at %1%", m_charge), QStringLiteral("battery-040"));
     }
 
     return true;
+}
 
+QString BatteryPlugin::dbusPath() const
+{
+    return QStringLiteral("/modules/kdeconnect/devices/") + device()->id() + QStringLiteral("/battery");
 }
 
 #include "batteryplugin.moc"

@@ -1,6 +1,4 @@
-include_directories(${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/core)
 add_definitions(-DTRANSLATION_DOMAIN=\"kdeconnect-plugins\")
-install(FILES kdeconnect_plugin.desktop DESTINATION ${SERVICETYPES_INSTALL_DIR})
 
 add_subdirectory(ping)
 add_subdirectory(remotecommands)
@@ -9,13 +7,17 @@ add_subdirectory(remotesystemvolume)
 add_subdirectory(remotekeyboard)
 add_subdirectory(clipboard)
 add_subdirectory(runcommand)
-add_subdirectory(bigscreen)
+
+if(NOT WIN32 AND NOT APPLE)
+    add_subdirectory(bigscreen)
+endif()
 
 if(NOT APPLE)
 add_subdirectory(presenter)
 endif()
 
 if(NOT SAILFISHOS)
+    add_subdirectory(connectivity-report)
     add_subdirectory(battery)
     add_subdirectory(sendnotifications)
     if((WIN32 AND MSVC AND (${CMAKE_SYSTEM_VERSION} VERSION_GREATER_EQUAL 10.0.17763.0)) OR NOT WIN32)

@@ -10,6 +10,7 @@
 #include <QNetworkAccessManager>
 #include <QDebug>
 #include <QPointer>
+#include <QProcess>
 
 #include "core_debug.h"
 #include "kdeconnectconfig.h"
@@ -79,6 +80,11 @@ void Daemon::init()
         #endif
     }
 
+    //Register on DBus
+    qDBusRegisterMetaType< QMap<QString,QString> >();
+    DBusHelper::sessionBus().registerService(QStringLiteral("org.kde.kdeconnect"));
+    DBusHelper::sessionBus().registerObject(QStringLiteral("/modules/kdeconnect"), this, QDBusConnection::ExportScriptableContents);
+
     //Read remembered paired devices
     const QStringList& list = KdeConnectConfig::instance().trustedDevices();
     for (const QString& id : list) {
@@ -91,11 +97,6 @@ void Daemon::init()
                 this, &Daemon::onNewDeviceLink);
         a->onStart();
     }
-
-    //Register on DBus
-    qDBusRegisterMetaType< QMap<QString,QString> >();
-    DBusHelper::sessionBus().registerService(QStringLiteral("org.kde.kdeconnect"));
-    DBusHelper::sessionBus().registerObject(QStringLiteral("/modules/kdeconnect"), this, QDBusConnection::ExportScriptableContents);
 
     NotificationServerInfo::instance().init();
 
@@ -330,4 +331,24 @@ Daemon::~Daemon()
 QString Daemon::selfId() const
 {
     return KdeConnectConfig::instance().deviceId();
+}
+
+void Daemon::openConfiguration(const QString &deviceId, const QString &pluginId)
+{
+    QStringList args;
+
+    QString argument;
+
+    if (!deviceId.isEmpty()) {
+        args << QStringLiteral("--args");
+        argument = deviceId;
+
+        if (!pluginId.isEmpty()) {
+            argument += QLatin1Char(':') + pluginId;
+        }
+
+        args << argument;
+    }
+
+    QProcess::startDetached(QStringLiteral("kdeconnect-settings"), args);
 }

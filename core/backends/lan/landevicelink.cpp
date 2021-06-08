@@ -100,7 +100,7 @@ bool LanDeviceLink::sendPacket(NetworkPacket& np)
 
 void LanDeviceLink::dataReceived()
 {
-    if (m_socketLineReader->bytesAvailable() == 0) return;
+    if (!m_socketLineReader->hasPacketsAvailable()) return;
 
     const QByteArray serializedPacket = m_socketLineReader->readLine();
     NetworkPacket packet((QString()));
@@ -134,7 +134,7 @@ void LanDeviceLink::dataReceived()
 
     Q_EMIT receivedPacket(packet);
 
-    if (m_socketLineReader->bytesAvailable() > 0) {
+    if (m_socketLineReader->hasPacketsAvailable()) {
         QMetaObject::invokeMethod(this, "dataReceived", Qt::QueuedConnection);
     }
 
@@ -164,8 +164,7 @@ void LanDeviceLink::setPairStatus(PairStatus status)
     DeviceLink::setPairStatus(status);
     if (status == Paired) {
         Q_ASSERT(KdeConnectConfig::instance().trustedDevices().contains(deviceId()));
-        Q_ASSERT(!m_socketLineReader->peerCertificate().isNull());
-        KdeConnectConfig::instance().setDeviceProperty(deviceId(), QStringLiteral("certificate"), QString::fromLatin1(m_socketLineReader->peerCertificate().toPem().data()));
+        KdeConnectConfig::instance().setDeviceProperty(deviceId(), QStringLiteral("certificate"), QString::fromLatin1(certificate().toPem()));
     }
 }
 
@@ -177,4 +176,9 @@ bool LanDeviceLink::linkShouldBeKeptAlive() {
     //pairing to us, or connections that are already paired. TODO: Keep connections in the process of pairing
     //return (mConnectionSource == ConnectionStarted::Remotely || pairStatus() == Paired);
 
+}
+
+QSslCertificate LanDeviceLink::certificate() const
+{
+    return m_socketLineReader->peerCertificate();
 }

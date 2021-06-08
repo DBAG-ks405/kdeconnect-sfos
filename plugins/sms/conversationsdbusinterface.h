@@ -25,6 +25,11 @@ class Device;
 
 Q_DECLARE_LOGGING_CATEGORY(KDECONNECT_CONVERSATIONS)
 
+// There is some amount of overhead and delay to making a request, so make sure to request at least a few
+#define MIN_NUMBER_TO_REQUEST 25
+// Some low-water mark after which we want to fill the cache
+#define CACHE_LOW_WATER_MARK_PERCENT 10
+
 class ConversationsDbusInterface
     : public QDBusAbstractAdaptor
 {
@@ -44,10 +49,16 @@ public:
     QList<ConversationMessage> getConversation(const qint64& conversationID) const;
 
     /**
-     * Get all of the messages in the requested conversation from the remote device
-     * TODO: Make interface capable of requesting smaller window of messages
+     * Get some new messages for the requested conversation from the remote device
+     * Requests a quantity of new messages equal to the current number of messages in the conversation
      */
     void updateConversation(const qint64& conversationID);
+
+    /**
+     * Gets the path of the succesfully downloaded attachment file and send
+     * update to the conversationModel
+     */
+    void attachmentDownloaded(const QString &filePath, const QString &fileName);
 
 public Q_SLOTS:
     /**
@@ -71,17 +82,22 @@ public Q_SLOTS:
     /**
      * Send a new message to this conversation
      */
-    void replyToConversation(const qint64& conversationID, const QString& message);
+    void replyToConversation(const qint64& conversationID, const QString& message, const QVariantList& attachmentUrls);
 
     /**
      * Send a new message to the contact having no previous coversation with
      */
-    void sendWithoutConversation(const QVariantList& addressList, const QString& message);
+    void sendWithoutConversation(const QVariantList& addressList, const QString& message, const QVariantList& attachmentUrls);
 
     /**
      * Send the request to the Telephony plugin to update the list of conversation threads
      */
     void requestAllConversationThreads();
+
+    /**
+     * Send the request to SMS plugin to fetch original attachment file path
+     */
+    void requestAttachmentFile(const qint64& partID, const QString& uniqueIdentifier);
 
 Q_SIGNALS:
     /**
@@ -107,12 +123,16 @@ Q_SIGNALS:
      */
     Q_SCRIPTABLE void conversationLoaded(qint64 conversationID, quint64 messageCount);
 
+    /**
+     * Emitted whenever we have succesfully download a requested attachment file from the phone
+     */
+    Q_SCRIPTABLE void attachmentReceived(QString filePath, QString fileName);
+
 private /*methods*/:
     QString newId(); //Generates successive identifiers to use as public ids
 
 private /*attributes*/:
     const QString m_device;
-    KdeConnectPlugin* m_plugin;
 
     /**
      * Mapping of threadID to the messages which make up that thread

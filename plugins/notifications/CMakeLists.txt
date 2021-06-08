@@ -8,7 +8,6 @@ ecm_qt_declare_logging_category(
 set(kdeconnect_notifications_SRCS
     notification.cpp
     notificationsplugin.cpp
-    notificationsdbusinterface.cpp
     sendreplydialog.cpp
     ${debug_file_SRCS}
 )
@@ -22,4 +21,11 @@ target_link_libraries(kdeconnect_notifications
     Qt5::DBus
     KF5::Notifications
     KF5::I18n
+    KF5::WindowSystem
 )
+
+if (UNIX AND NOT APPLE)
+    target_link_libraries(kdeconnect_notifications
+        Qt::X11Extras
+    )
+endif()
