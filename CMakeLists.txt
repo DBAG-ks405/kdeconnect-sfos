@@ -45,6 +45,7 @@ add_library(kdeconnectversion INTERFACE)
 target_include_directories(kdeconnectversion INTERFACE ${CMAKE_CURRENT_BINARY_DIR})
 
 if (SAILFISHOS)
+    set(QT5_REQUIRED_COMPONENTS DBus Quick Network Multimedia)
     set(KF5_REQUIRED_COMPONENTS I18n CoreAddons Config)
     set(KF5_OPTIONAL_COMPONENTS)
 
@@ -54,6 +55,8 @@ if (SAILFISHOS)
 else()
     find_package(Qca-qt5 ${QCA_MIN_VERSION} REQUIRED)
     set(Qca_LIBRARY qca-qt5)
+
+    set(QT5_REQUIRED_COMPONENTS DBus Quick QuickControls2 Network Multimedia)
 
     set(KF5_REQUIRED_COMPONENTS I18n ConfigWidgets DBusAddons IconThemes Notifications KIO KCMUtils Service Solid Kirigami2 People)
     set(KF5_OPTIONAL_COMPONENTS DocTools)
@@ -85,8 +88,8 @@ endif()
 
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING -DQT_NO_KEYWORDS -DQT_NO_CAST_FROM_ASCII)
 
-find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick QuickControls2 Network Multimedia)
-if (UNIX AND NOT APPLE)
+find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS ${QT5_REQUIRED_COMPONENTS})
+if (UNIX AND NOT APPLE AND NOT SAILFISHOS)
     find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS X11Extras)
 endif()
 find_package(KF5 ${KF5_MIN_VERSION} REQUIRED COMPONENTS ${KF5_REQUIRED_COMPONENTS})
