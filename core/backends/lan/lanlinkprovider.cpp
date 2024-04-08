@@ -414,7 +414,7 @@ void LanLinkProvider::newConnection()
 
         QTimer* timer = new QTimer(socket);
         timer->setSingleShot(true);
-        timer->setInterval(1000);
+        timer->setInterval(3000);
         connect(socket, &QSslSocket::encrypted,
                 timer, &QObject::deleteLater);
         connect(timer, &QTimer::timeout, socket, [socket] {
