@@ -1,31 +1,15 @@
-set(debug_file_SRCS)
-ecm_qt_declare_logging_category(
-    debug_file_SRCS HEADER plugin_notification_debug.h
-    IDENTIFIER KDECONNECT_PLUGIN_NOTIFICATION CATEGORY_NAME kdeconnect.plugin.notification
-    DEFAULT_SEVERITY Warning
-    EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (plugin notification)")
+kdeconnect_add_plugin(kdeconnect_notifications SOURCES sendreplydialog.cpp notificationsplugin.cpp notification.cpp)
 
-set(kdeconnect_notifications_SRCS
-    notification.cpp
-    notificationsplugin.cpp
-    sendreplydialog.cpp
-    ${debug_file_SRCS}
-)
-
-ki18n_wrap_ui(kdeconnect_notifications_SRCS sendreplydialog.ui)
-
-kdeconnect_add_plugin(kdeconnect_notifications JSON kdeconnect_notifications.json SOURCES ${kdeconnect_notifications_SRCS})
-
+ki18n_wrap_ui(kdeconnect_notifications sendreplydialog.ui)
 target_link_libraries(kdeconnect_notifications
     kdeconnectcore
-    Qt5::DBus
-    KF5::Notifications
-    KF5::I18n
-    KF5::WindowSystem
+    Qt::DBus
+    Qt::Widgets
+    KF6::Notifications
+    KF6::I18n
+    KF6::WindowSystem
 )
 
 if (UNIX AND NOT APPLE)
-    target_link_libraries(kdeconnect_notifications
-        Qt::X11Extras
-    )
+    target_link_libraries(kdeconnect_notifications Qt6::GuiPrivate)
 endif()

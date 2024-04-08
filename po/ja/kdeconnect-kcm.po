@@ -1,0 +1,168 @@
+# SPDX-FileCopyrightText: 2022, 2023, 2024 Ryuichi Yamada <ryuichi_ya220@outlook.jp>
+# <tomhioo@outlook.jp>, 2019.
+# Fumiaki Okushi <fumiaki.okushi@gmail.com>, 2019.
+msgid ""
+msgstr ""
+"Project-Id-Version: kdeconnect-kcm\n"
+"Report-Msgid-Bugs-To: https://bugs.kde.org\n"
+"POT-Creation-Date: 2023-11-20 00:42+0000\n"
+"PO-Revision-Date: 2024-01-06 22:42+0900\n"
+"Last-Translator: Ryuichi Yamada <ryuichi_ya220@outlook.jp>\n"
+"Language-Team: Japanese <kde-jp@kde.org>\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Accelerator-Marker: &\n"
+"X-Text-Markup: kde4\n"
+"X-Generator: Lokalize 23.08.4\n"
+
+#, kde-format
+msgctxt "NAME OF TRANSLATORS"
+msgid "Your names"
+msgstr "Ryuichi Yamada"
+
+#, kde-format
+msgctxt "EMAIL OF TRANSLATORS"
+msgid "Your emails"
+msgstr "ryuichi_ya220@outlook.jp"
+
+#: kcm.cpp:183
+#, kde-format
+msgid "Key: %1"
+msgstr "キー: %1"
+
+#: kcm.cpp:206
+#, kde-format
+msgid "Available plugins"
+msgstr "利用可能なプラグイン"
+
+#: kcm.cpp:253
+#, kde-format
+msgid "Error trying to pair: %1"
+msgstr "ペアリング試行エラー: %1"
+
+#: kcm.cpp:269
+#, kde-format
+msgid "(paired)"
+msgstr "(ペアリング済み)"
+
+#: kcm.cpp:272
+#, kde-format
+msgid "(not paired)"
+msgstr "(ペアリングしていません)"
+
+#: kcm.cpp:275
+#, kde-format
+msgid "(incoming pair request)"
+msgstr "(ペアリング要求を受信しました)"
+
+#: kcm.cpp:278
+#, kde-format
+msgid "(pairing requested)"
+msgstr "(ペアリング要求済み)"
+
+#. i18n: ectx: property (text), widget (QLabel, rename_label)
+#: kcm.ui:59
+#, kde-format
+msgid "KDE Connect"
+msgstr "KDE Connect"
+
+#. i18n: ectx: property (text), widget (QToolButton, renameShow_button)
+#: kcm.ui:82
+#, kde-format
+msgid "Edit"
+msgstr "編集"
+
+#. i18n: ectx: property (text), widget (QToolButton, renameDone_button)
+#: kcm.ui:104
+#, kde-format
+msgid "Save"
+msgstr "保存"
+
+#. i18n: ectx: property (text), widget (QPushButton, refresh_button)
+#: kcm.ui:120
+#, kde-format
+msgid "Refresh"
+msgstr "再読み込み"
+
+#. i18n: ectx: property (text), widget (QLabel, name_label)
+#: kcm.ui:193
+#, kde-format
+msgid "Device"
+msgstr "デバイス"
+
+#. i18n: ectx: property (text), widget (QLabel, status_label)
+#: kcm.ui:209
+#, kde-format
+msgid "(status)"
+msgstr "(状態)"
+
+#. i18n: ectx: property (text), widget (KSqueezedTextLabel, verificationKey)
+#: kcm.ui:232
+#, kde-format
+msgid "🔑 abababab"
+msgstr "🔑 abababab"
+
+#. i18n: ectx: property (text), widget (QPushButton, cancel_button)
+#: kcm.ui:263
+#, kde-format
+msgid "Cancel"
+msgstr "キャンセル"
+
+#. i18n: ectx: property (text), widget (QPushButton, accept_button)
+#: kcm.ui:289
+#, kde-format
+msgid "Accept"
+msgstr "承認"
+
+#. i18n: ectx: property (text), widget (QPushButton, reject_button)
+#: kcm.ui:296
+#, kde-format
+msgid "Reject"
+msgstr "拒否"
+
+#. i18n: ectx: property (text), widget (QPushButton, pair_button)
+#: kcm.ui:309
+#, kde-format
+msgid "Request pair"
+msgstr "ペアリングを要求"
+
+#. i18n: ectx: property (text), widget (QPushButton, unpair_button)
+#: kcm.ui:322
+#, kde-format
+msgid "Unpair"
+msgstr "ペアリング解除"
+
+#. i18n: ectx: property (text), widget (QPushButton, ping_button)
+#: kcm.ui:335
+#, kde-format
+msgid "Send ping"
+msgstr "Ping を送信"
+
+#. i18n: ectx: property (text), widget (QLabel, noDeviceLinks)
+#: kcm.ui:373
+#, kde-format
+msgid ""
+"<html><head/><body><p>No device selected.<br><br>If you own an Android "
+"device, make sure to install the <a href=\"https://play.google.com/store/"
+"apps/details?id=org.kde.kdeconnect_tp\"><span style=\" text-decoration: "
+"underline;\">KDE Connect Android app</span></a> (also available <a href="
+"\"https://f-droid.org/repository/browse/?fdid=org.kde.kdeconnect_tp\"><span "
+"style=\" text-decoration: underline;\">from F-Droid</span></a>) and it "
+"should appear in the list.<br><br>If you are having problems, visit the <a "
+"href=\"https://userbase.kde.org/KDEConnect\"><span style=\" text-decoration: "
+"underline;\">KDE Connect Community wiki</span></a> for help.</p></body></"
+"html>"
+msgstr ""
+"<html><head/><body><p>デバイスが選択されていません。<br><br>お使いの Android "
+"デバイスに <a href=\"https://play.google.com/store/apps/details?id=org.kde."
+"kdeconnect_tp\"><span style=\" text-decoration: underline;\">KDE Connect の "
+"Android アプリ</span></a> (<a href=\"https://f-droid.org/repository/browse/?"
+"fdid=org.kde.kdeconnect_tp\"><span style=\" text-decoration: underline;\">F-"
+"Droid</span></a> からも入手可能) をインストールしてください。インストール後、"
+"こちらのリストに表示されます。<br><br>もし問題が発生し、サポートが必要な場合"
+"は、<a href=\"https://userbase.kde.org/KDEConnect\"><span style=\" text-"
+"decoration: underline;\">KDE Connect Community wiki</span></a> をご覧くださ"
+"い。</p></body></html>"

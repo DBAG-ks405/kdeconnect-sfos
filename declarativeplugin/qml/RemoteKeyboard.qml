@@ -20,13 +20,13 @@ TextField {
         pluginName: "remotekeyboard"
     }
 
-    property variant remoteKeyboard: null
+    property var remoteKeyboard: null
 
     readonly property bool remoteState: available ? remoteKeyboard.remoteState : false
 
     Connections {
         target: remoteKeyboard
-        onKeyPressReceived: {
+        function onKeyPressReceived() {
             //console.log("XXX received keypress key=" + key + " special=" + specialKey + " shift=" + shift + " ctrl=" + ctrl + " text=" + text + " cursorPos=" + cursorPosition);
             // interpret some special keys:
             if (specialKey == 12 || specialKey == 14)  // Return/Esc -> clear
@@ -79,20 +79,8 @@ TextField {
     function sendEvent(event) {
         if (remoteKeyboard) {
             var transEvent = JSON.parse(JSON.stringify(event)); // transform to anonymous object
-            if (transEvent.modifiers & Qt.ControlModifier) {
-                // special handling for ctrl+c/v/x/a, for which only 'key' gets
-                // set, but no visible 'text', which is expected by the remoteKeyboard
-                // wire-format:
-                if (transEvent.key === Qt.Key_C)
-                    transEvent.text = 'c';
-                if (transEvent.key === Qt.Key_V)
-                    transEvent.text = 'v';
-                if (transEvent.key === Qt.Key_A)
-                    transEvent.text = 'a';
-                if (transEvent.key === Qt.Key_X)
-                    transEvent.text = 'x';
-            }
             remoteKeyboard.sendQKeyEvent(transEvent);
+            event.accepted = true
         }
     }
 

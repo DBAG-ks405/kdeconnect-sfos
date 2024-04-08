@@ -4,22 +4,23 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef ABSTRACTREMOTEINPUT_H
-#define ABSTRACTREMOTEINPUT_H
+#pragma once
 
+#include <QLoggingCategory>
 #include <QObject>
 
+#include "plugin_mousepad_debug.h"
 #include <core/networkpacket.h>
 
-class AbstractRemoteInput
-    : public QObject
+class AbstractRemoteInput : public QObject
 {
     Q_OBJECT
 public:
-    explicit AbstractRemoteInput(QObject* parent = nullptr);
+    explicit AbstractRemoteInput(QObject *parent = nullptr);
 
-    virtual bool handlePacket(const NetworkPacket& np) = 0;
-    virtual bool hasKeyboardSupport() { return false; };
+    virtual bool handlePacket(const NetworkPacket &np) = 0;
+    virtual bool hasKeyboardSupport()
+    {
+        return false;
+    };
 };
-
-#endif

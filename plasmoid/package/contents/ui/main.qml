@@ -4,14 +4,23 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.1
-import org.kde.plasma.core 2.0 as PlasmaCore
-import org.kde.plasma.plasmoid 2.0
-import org.kde.kquickcontrolsaddons 2.0
-import org.kde.kdeconnect 1.0
+import QtQuick
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import org.kde.kquickcontrolsaddons
+import org.kde.kdeconnect
+import org.kde.kcmutils as KCMUtils
+import org.kde.config as KConfig
 
-Item
+PlasmoidItem
 {
+    id: root
+
+    readonly property bool inPanel: (plasmoid.location == PlasmaCore.Types.TopEdge
+        || plasmoid.location == PlasmaCore.Types.RightEdge
+        || plasmoid.location == PlasmaCore.Types.BottomEdge
+        || plasmoid.location == PlasmaCore.Types.LeftEdge)
+
     DevicesModel {
         id: connectDeviceModel
         displayFilter: DevicesModel.Paired | DevicesModel.Reachable
@@ -22,31 +31,40 @@ Item
         displayFilter: DevicesModel.Paired
     }
 
+    Plasmoid.icon: {
+        let iconName = "kdeconnect-tray";
+
+        if (inPanel) {
+            return "kdeconnect-tray-symbolic";
+        }
+
+        return iconName;
+    }
+
     Binding {
         target: plasmoid
         property: "status"
         value: (connectDeviceModel.count > 0) ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
     }
 
-    Plasmoid.fullRepresentation: FullRepresentation {
+    fullRepresentation: FullRepresentation {
         devicesModel: connectDeviceModel
     }
 
-    Plasmoid.compactRepresentation: CompactRepresentation {
+    compactRepresentation: CompactRepresentation {
     }
 
-    readonly property bool isConstrained: (plasmoid.formFactor == PlasmaCore.Types.Vertical || plasmoid.formFactor == PlasmaCore.Types.Horizontal)
-
-    Plasmoid.preferredRepresentation: isConstrained ? Plasmoid.compactRepresentation : Plasmoid.fullRepresentation
-
-    function action_launchkcm() {
-        DaemonDbusInterface.openConfiguration()
+    PlasmaCore.Action {
+        id: configureAction
+        text: i18n("KDE Connect Settings...")
+        icon.name: "configure"
+        visible: KConfig.KAuthorized.authorizeControlModule("kcm_kdeconnect");
+        onTriggered: {
+            KCMUtils.KCMLauncher.openSystemSettings("kcm_kdeconnect");
+        }
     }
 
     Component.onCompleted: {
-        plasmoid.removeAction("configure");
-        if (KCMShell.authorize("kcm_kdeconnect.desktop").length > 0) {
-            plasmoid.setAction("launchkcm", i18n("KDE Connect Settings..."), "configure");
-        }
+        Plasmoid.setInternalAction("configure", configureAction);
     }
 }

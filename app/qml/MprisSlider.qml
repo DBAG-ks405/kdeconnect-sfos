@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.2
-import QtQuick.Controls 2.2
+import QtQuick
+import QtQuick.Controls
 
 Loader {
 
@@ -17,7 +17,10 @@ Loader {
     sourceComponent: plugin.canSeek ? seekBar : progressBar
 
     onLastPositionChanged: {
-        lastPositionTime = new Date();
+        if (item != null) {
+            item.value = lastPosition
+            lastPositionTime = new Date();
+        }
     }
 
     Component {
@@ -53,12 +56,5 @@ Loader {
         running: updatePositionSlider && plugin.isPlaying
 
         onTriggered: item.value = lastPosition + (new Date().getTime() - lastPositionTime.getTime())
-    }
-
-    Connections {
-        target: plugin
-        onNowPlayingChanged: {
-            item.value = lastPosition
-        }
     }
 }

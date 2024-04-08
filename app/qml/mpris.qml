@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.2
-import QtQuick.Controls 2.2
-import QtQuick.Layouts 1.1
-import org.kde.kirigami 2.12 as Kirigami
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 
 Kirigami.Page
 {
@@ -44,20 +44,26 @@ Kirigami.Page
         root.pluginInterface.volume = muted ? 0 : volumeUnmuted
     }
 
-    function msToTime(currentTime, totalTime)
+    function padTimeNumber(n) {
+        return (n < 10) ? ("0" + n) : n;
+    }
+
+    function msToTime(totalTimeMs)
     {
-        if (totalTime.getHours() >= 2) {
-            // Skip a day ahead as Date type's minimum is 1am on the 1st of January and can't go lower
-            currentTime.setDate(2)
-            currentTime.setHours(currentTime.getHours() - 1)
-            return currentTime.toLocaleTimeString(Qt.locale(),"hh:mm:ss")
+        let hours = Math.floor(totalTimeMs/(1000*60*60));
+        let minutes = Math.floor((totalTimeMs-(hours*1000*60*60))/(1000*60));
+        let seconds = Math.floor((totalTimeMs-(minutes*1000*60)-(hours*1000*60*60))/1000);
+        if (hours > 0) {
+            return `${padTimeNumber(hours)}:${padTimeNumber(minutes)}:${padTimeNumber(seconds)}`;
         } else {
-            return currentTime.toLocaleTimeString(Qt.locale(),"mm:ss")
+            return `${padTimeNumber(minutes)}:${padTimeNumber(seconds)}`;
         }
     }
 
     Kirigami.PlaceholderMessage {
         id: noPlayersText
+        // FIXME: not accessible. screen readers won't read this.
+        //        https://invent.kde.org/frameworks/kirigami/-/merge_requests/1482
         text: i18nd("kdeconnect-app", "No players available")
         anchors.centerIn: parent
         visible: pluginInterface.playerList.length == 0
@@ -79,35 +85,27 @@ Kirigami.Page
             onCurrentTextChanged: root.pluginInterface.player = currentText
         }
         Label {
-            id: nowPlaying
-            Layout.fillWidth: true
-            text: root.pluginInterface.nowPlaying
-            visible: root.pluginInterface.title.length == 0
-            wrapMode: Text.Wrap
-        }
-        Label {
             Layout.fillWidth: true
             text: root.pluginInterface.title
-            visible: !nowPlaying.visible
             wrapMode: Text.Wrap
         }
         Label {
             Layout.fillWidth: true
             text: root.pluginInterface.artist
-            visible: !nowPlaying.visible && !artistAlbum.visible && root.pluginInterface.artist.length > 0
+            visible: !artistAlbum.visible && root.pluginInterface.artist.length > 0
             wrapMode: Text.Wrap
         }
         Label {
             Layout.fillWidth: true
             text: root.pluginInterface.album
-            visible: !nowPlaying.visible && !artistAlbum.visible && root.pluginInterface.album.length > 0
+            visible: !artistAlbum.visible && root.pluginInterface.album.length > 0
             wrapMode: Text.Wrap
         }
         Label {
             id: artistAlbum
             Layout.fillWidth: true
             text: i18nd("kdeconnect-app", "%1 - %2", root.pluginInterface.artist, root.pluginInterface.album)
-            visible: !nowPlaying.visible && root.pluginInterface.album.length > 0 && root.pluginInterface.artist.length > 0
+            visible: root.pluginInterface.album.length > 0 && root.pluginInterface.artist.length > 0
             wrapMode: Text.Wrap
         }
         RowLayout {
@@ -131,7 +129,7 @@ Kirigami.Page
         RowLayout {
             Layout.fillWidth: true
             Label {
-                text: msToTime(new Date(positionIndicator.item.value), new Date(root.pluginInterface.length))
+                text: msToTime(positionIndicator.item.value)
             }
 
             MprisSlider {
@@ -141,7 +139,7 @@ Kirigami.Page
             }
 
             Label {
-                text: msToTime(new Date(root.pluginInterface.length), new Date(root.pluginInterface.length))
+                text: msToTime(root.pluginInterface.length)
             }
         }
         RowLayout {

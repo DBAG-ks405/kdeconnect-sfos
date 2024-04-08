@@ -6,17 +6,30 @@
 
 #include "sendnotificationsplugin.h"
 
-#include "notificationslistener.h"
-#include "plugin_sendnotification_debug.h"
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#include "dbusnotificationslistener.h"
+#elif defined(Q_OS_WIN)
+#include "windowsnotificationslistener.h"
+#include <windows.h>
 
+#include <appmodel.h> // GetCurrentPackageFullName
+#endif
 #include <KPluginFactory>
 
 K_PLUGIN_CLASS_WITH_JSON(SendNotificationsPlugin, "kdeconnect_sendnotifications.json")
 
-SendNotificationsPlugin::SendNotificationsPlugin(QObject* parent, const QVariantList& args)
+SendNotificationsPlugin::SendNotificationsPlugin(QObject *parent, const QVariantList &args)
     : KdeConnectPlugin(parent, args)
 {
-    notificationsListener = new NotificationsListener(this);
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+    notificationsListener = new DBusNotificationsListener(this);
+#elif defined(Q_OS_WIN)
+    std::uint32_t bufferLength = 100;
+    std::array<wchar_t, 100> buffer;
+    if (GetCurrentPackageFullName(&bufferLength, buffer.data()) == ERROR_SUCCESS) {
+        notificationsListener = new WindowsNotificationsListener(this);
+    }
+#endif
 }
 
 SendNotificationsPlugin::~SendNotificationsPlugin()
@@ -24,15 +37,5 @@ SendNotificationsPlugin::~SendNotificationsPlugin()
     delete notificationsListener;
 }
 
-bool SendNotificationsPlugin::receivePacket(const NetworkPacket& np)
-{
-    Q_UNUSED(np);
-    return true;
-}
-
-void SendNotificationsPlugin::connected()
-{
-
-}
-
+#include "moc_sendnotificationsplugin.cpp"
 #include "sendnotificationsplugin.moc"

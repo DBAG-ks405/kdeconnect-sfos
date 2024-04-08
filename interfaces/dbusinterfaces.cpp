@@ -5,48 +5,35 @@
  */
 
 #include "dbusinterfaces.h"
-#include <dbushelper.h>
 
-QString DaemonDbusInterface::activatedService() {
+QString DaemonDbusInterface::activatedService()
+{
     static const QString service = QStringLiteral("org.kde.kdeconnect");
 
-#ifndef SAILFISHOS
-    auto reply = DBusHelper::sessionBus().interface()->startService(service);
+    auto reply = QDBusConnection::sessionBus().interface()->startService(service);
     if (!reply.isValid()) {
         qWarning() << "error activating kdeconnectd:" << reply.error();
     }
-#endif
 
     return service;
 }
 
-DaemonDbusInterface::DaemonDbusInterface(QObject* parent)
-    : OrgKdeKdeconnectDaemonInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect"), DBusHelper::sessionBus(), parent)
+DaemonDbusInterface::DaemonDbusInterface(QObject *parent)
+    : OrgKdeKdeconnectDaemonInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect"), QDBusConnection::sessionBus(), parent)
 {
-    connect(this, &OrgKdeKdeconnectDaemonInterface::pairingRequestsChanged, this, &DaemonDbusInterface::pairingRequestsChangedProxy);
     connect(this, &OrgKdeKdeconnectDaemonInterface::customDevicesChanged, this, &DaemonDbusInterface::customDevicesChangedProxy);
 }
 
-DaemonDbusInterface::~DaemonDbusInterface()
-{
-
-}
-
-DeviceDbusInterface::DeviceDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") +id, DBusHelper::sessionBus(), parent)
+DeviceDbusInterface::DeviceDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceInterface(DaemonDbusInterface::activatedService(),
+                                      QStringLiteral("/modules/kdeconnect/devices/") + id,
+                                      QDBusConnection::sessionBus(),
+                                      parent)
     , m_id(id)
 {
-    connect(this, &OrgKdeKdeconnectDeviceInterface::trustedChanged, this, &DeviceDbusInterface::trustedChangedProxy);
+    connect(this, &OrgKdeKdeconnectDeviceInterface::pairStateChanged, this, &DeviceDbusInterface::pairStateChangedProxy);
     connect(this, &OrgKdeKdeconnectDeviceInterface::reachableChanged, this, &DeviceDbusInterface::reachableChangedProxy);
     connect(this, &OrgKdeKdeconnectDeviceInterface::nameChanged, this, &DeviceDbusInterface::nameChangedProxy);
-    connect(this, &OrgKdeKdeconnectDeviceInterface::typeChanged, this, &DeviceDbusInterface::typeChangedProxy);
-    connect(this, &OrgKdeKdeconnectDeviceInterface::hasPairingRequestsChanged, this, &DeviceDbusInterface::hasPairingRequestsChangedProxy);
-    connect(this, &OrgKdeKdeconnectDeviceInterface::waitsForPairingChanged, this, &DeviceDbusInterface::waitsForPairingChangedProxy);
-}
-
-DeviceDbusInterface::~DeviceDbusInterface()
-{
-
 }
 
 QString DeviceDbusInterface::id() const
@@ -54,151 +41,165 @@ QString DeviceDbusInterface::id() const
     return m_id;
 }
 
-void DeviceDbusInterface::pluginCall(const QString& plugin, const QString& method)
+void DeviceDbusInterface::pluginCall(const QString &plugin, const QString &method)
 {
-    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kdeconnect"), QStringLiteral("/modules/kdeconnect/devices/") +id() + QStringLiteral("/") + plugin, QStringLiteral("org.kde.kdeconnect.device.") + plugin, method);
-    DBusHelper::sessionBus().asyncCall(msg);
+    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kdeconnect"),
+                                                      QStringLiteral("/modules/kdeconnect/devices/") + id() + QStringLiteral("/") + plugin,
+                                                      QStringLiteral("org.kde.kdeconnect.device.") + plugin,
+                                                      method);
+    QDBusConnection::sessionBus().asyncCall(msg);
 }
 
-BatteryDbusInterface::BatteryDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceBatteryInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") + id + QStringLiteral("/battery"), DBusHelper::sessionBus(), parent)
+BatteryDbusInterface::BatteryDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceBatteryInterface(DaemonDbusInterface::activatedService(),
+                                             QLatin1String("/modules/kdeconnect/devices/%1/battery").arg(id),
+                                             QDBusConnection::sessionBus(),
+                                             parent)
 {
     connect(this, &OrgKdeKdeconnectDeviceBatteryInterface::refreshed, this, &BatteryDbusInterface::refreshedProxy);
 }
 
-BatteryDbusInterface::~BatteryDbusInterface() = default;
-
-ConnectivityReportDbusInterface::ConnectivityReportDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceConnectivity_reportInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") + id + QStringLiteral("/connectivity_report"), DBusHelper::sessionBus(), parent)
+ConnectivityReportDbusInterface::ConnectivityReportDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceConnectivity_reportInterface(DaemonDbusInterface::activatedService(),
+                                                         QLatin1String("/modules/kdeconnect/devices/%1/connectivity_report").arg(id),
+                                                         QDBusConnection::sessionBus(),
+                                                         parent)
 {
     connect(this, &OrgKdeKdeconnectDeviceConnectivity_reportInterface::refreshed, this, &ConnectivityReportDbusInterface::refreshedProxy);
 }
 
-ConnectivityReportDbusInterface::~ConnectivityReportDbusInterface() = default;
-
-DeviceNotificationsDbusInterface::DeviceNotificationsDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceNotificationsInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") + id + QStringLiteral("/notifications"), DBusHelper::sessionBus(), parent)
+DeviceNotificationsDbusInterface::DeviceNotificationsDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceNotificationsInterface(DaemonDbusInterface::activatedService(),
+                                                   QLatin1String("/modules/kdeconnect/devices/%1/notifications").arg(id),
+                                                   QDBusConnection::sessionBus(),
+                                                   parent)
 {
-
 }
 
-DeviceNotificationsDbusInterface::~DeviceNotificationsDbusInterface()
-{
-
-}
-
-NotificationDbusInterface::NotificationDbusInterface(const QString& deviceId, const QString& notificationId, QObject* parent)
-    : OrgKdeKdeconnectDeviceNotificationsNotificationInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") + deviceId + QStringLiteral("/notifications/") + notificationId, DBusHelper::sessionBus(), parent)
+NotificationDbusInterface::NotificationDbusInterface(const QString &deviceId, const QString &notificationId, QObject *parent)
+    : OrgKdeKdeconnectDeviceNotificationsNotificationInterface(DaemonDbusInterface::activatedService(),
+                                                               QLatin1String("/modules/kdeconnect/devices/%1/notifications/").arg(deviceId) + notificationId,
+                                                               QDBusConnection::sessionBus(),
+                                                               parent)
     , id(notificationId)
 {
-
 }
 
-NotificationDbusInterface::~NotificationDbusInterface()
+DeviceConversationsDbusInterface::DeviceConversationsDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceConversationsInterface(DaemonDbusInterface::activatedService(),
+                                                   QStringLiteral("/modules/kdeconnect/devices/") + deviceId,
+                                                   QDBusConnection::sessionBus(),
+                                                   parent)
 {
-
 }
 
-DeviceConversationsDbusInterface::DeviceConversationsDbusInterface(const QString& deviceId, QObject* parent)
-    : OrgKdeKdeconnectDeviceConversationsInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/") + deviceId, DBusHelper::sessionBus(), parent)
+SftpDbusInterface::SftpDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceSftpInterface(DaemonDbusInterface::activatedService(),
+                                          QLatin1String("/modules/kdeconnect/devices/%1/sftp").arg(id),
+                                          QDBusConnection::sessionBus(),
+                                          parent)
 {
-
 }
 
-DeviceConversationsDbusInterface::~DeviceConversationsDbusInterface()
-{
-
-}
-
-SftpDbusInterface::SftpDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceSftpInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + id + QStringLiteral("/sftp"), DBusHelper::sessionBus(), parent)
-{
-
-}
-
-SftpDbusInterface::~SftpDbusInterface()
-{
-
-}
-
-MprisDbusInterface::MprisDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceMprisremoteInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + id + QStringLiteral("/mprisremote"), DBusHelper::sessionBus(), parent)
+MprisDbusInterface::MprisDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceMprisremoteInterface(DaemonDbusInterface::activatedService(),
+                                                 QLatin1String("/modules/kdeconnect/devices/%1/mprisremote").arg(id),
+                                                 QDBusConnection::sessionBus(),
+                                                 parent)
 {
     connect(this, &OrgKdeKdeconnectDeviceMprisremoteInterface::propertiesChanged, this, &MprisDbusInterface::propertiesChangedProxy);
 }
 
-MprisDbusInterface::~MprisDbusInterface()
+RemoteControlDbusInterface::RemoteControlDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceRemotecontrolInterface(DaemonDbusInterface::activatedService(),
+                                                   QLatin1String("/modules/kdeconnect/devices/%1/remotecontrol").arg(id),
+                                                   QDBusConnection::sessionBus(),
+                                                   parent)
 {
 }
 
-RemoteControlDbusInterface::RemoteControlDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceRemotecontrolInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + id + QStringLiteral("/remotecontrol"), DBusHelper::sessionBus(), parent)
-{
-}
-
-RemoteControlDbusInterface::~RemoteControlDbusInterface()
-{
-}
-
-LockDeviceDbusInterface::LockDeviceDbusInterface(const QString& id, QObject* parent)
-    : OrgKdeKdeconnectDeviceLockdeviceInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + id + QStringLiteral("/lockdevice"), DBusHelper::sessionBus(), parent)
+LockDeviceDbusInterface::LockDeviceDbusInterface(const QString &id, QObject *parent)
+    : OrgKdeKdeconnectDeviceLockdeviceInterface(DaemonDbusInterface::activatedService(),
+                                                QLatin1String("/modules/kdeconnect/devices/%1/lockdevice").arg(id),
+                                                QDBusConnection::sessionBus(),
+                                                parent)
 {
     connect(this, &OrgKdeKdeconnectDeviceLockdeviceInterface::lockedChanged, this, &LockDeviceDbusInterface::lockedChangedProxy);
     Q_ASSERT(isValid());
 }
 
-LockDeviceDbusInterface::~LockDeviceDbusInterface()
+FindMyPhoneDeviceDbusInterface::FindMyPhoneDeviceDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceFindmyphoneInterface(DaemonDbusInterface::activatedService(),
+                                                 QLatin1String("/modules/kdeconnect/devices/%1/findmyphone").arg(deviceId),
+                                                 QDBusConnection::sessionBus(),
+                                                 parent)
 {
 }
 
-FindMyPhoneDeviceDbusInterface::FindMyPhoneDeviceDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceFindmyphoneInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/findmyphone"), DBusHelper::sessionBus(), parent)
+RemoteCommandsDbusInterface::RemoteCommandsDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceRemotecommandsInterface(DaemonDbusInterface::activatedService(),
+                                                    QLatin1String("/modules/kdeconnect/devices/%1/remotecommands").arg(deviceId),
+                                                    QDBusConnection::sessionBus(),
+                                                    parent)
 {
 }
 
-FindMyPhoneDeviceDbusInterface::~FindMyPhoneDeviceDbusInterface()
+RemoteKeyboardDbusInterface::RemoteKeyboardDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceRemotekeyboardInterface(DaemonDbusInterface::activatedService(),
+                                                    QLatin1String("/modules/kdeconnect/devices/%1/remotekeyboard").arg(deviceId),
+                                                    QDBusConnection::sessionBus(),
+                                                    parent)
+{
+    connect(this, &OrgKdeKdeconnectDeviceRemotekeyboardInterface::remoteStateChanged, this, &RemoteKeyboardDbusInterface::remoteStateChangedProxy);
+}
+
+SmsDbusInterface::SmsDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceSmsInterface(DaemonDbusInterface::activatedService(),
+                                         QLatin1String("/modules/kdeconnect/devices/%1/sms").arg(deviceId),
+                                         QDBusConnection::sessionBus(),
+                                         parent)
 {
 }
 
-RemoteCommandsDbusInterface::RemoteCommandsDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceRemotecommandsInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/remotecommands"), DBusHelper::sessionBus(), parent)
+ShareDbusInterface::ShareDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceShareInterface(DaemonDbusInterface::activatedService(),
+                                           QLatin1String("/modules/kdeconnect/devices/%1/share").arg(deviceId),
+                                           QDBusConnection::sessionBus(),
+                                           parent)
 {
 }
 
-RemoteCommandsDbusInterface::~RemoteCommandsDbusInterface() = default;
-
-RemoteKeyboardDbusInterface::RemoteKeyboardDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceRemotekeyboardInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/remotekeyboard"), DBusHelper::sessionBus(), parent)
-{
-    connect(this, &OrgKdeKdeconnectDeviceRemotekeyboardInterface::remoteStateChanged, this, &RemoteKeyboardDbusInterface::remoteStateChanged);
-}
-
-RemoteKeyboardDbusInterface::~RemoteKeyboardDbusInterface() = default;
-
-SmsDbusInterface::SmsDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceSmsInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/sms"), DBusHelper::sessionBus(), parent)
+RemoteSystemVolumeDbusInterface::RemoteSystemVolumeDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceRemotesystemvolumeInterface(DaemonDbusInterface::activatedService(),
+                                                        QLatin1String("/modules/kdeconnect/devices/%1/remotesystemvolume").arg(deviceId),
+                                                        QDBusConnection::sessionBus(),
+                                                        parent)
 {
 }
 
-SmsDbusInterface::~SmsDbusInterface() = default;
-
-ShareDbusInterface::ShareDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceShareInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/share"), DBusHelper::sessionBus(), parent)
+BigscreenDbusInterface::BigscreenDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceBigscreenInterface(DaemonDbusInterface::activatedService(),
+                                               QLatin1String("/modules/kdeconnect/devices/%1/bigscreen").arg(deviceId),
+                                               QDBusConnection::sessionBus(),
+                                               parent)
 {
 }
 
-ShareDbusInterface::~ShareDbusInterface() = default;
-
-RemoteSystemVolumeDbusInterface::RemoteSystemVolumeDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceRemotesystemvolumeInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/remotesystemvolume"), DBusHelper::sessionBus(), parent)
+VirtualmonitorDbusInterface::VirtualmonitorDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceVirtualmonitorInterface(DaemonDbusInterface::activatedService(),
+                                                    QLatin1String("/modules/kdeconnect/devices/%1/virtualmonitor").arg(deviceId),
+                                                    QDBusConnection::sessionBus(),
+                                                    parent)
 {
 }
 
-BigscreenDbusInterface::BigscreenDbusInterface(const QString& deviceId, QObject* parent):
-    OrgKdeKdeconnectDeviceBigscreenInterface(DaemonDbusInterface::activatedService(), QStringLiteral("/modules/kdeconnect/devices/")  + deviceId + QStringLiteral("/bigscreen"), DBusHelper::sessionBus(), parent)
+ClipboardDbusInterface::ClipboardDbusInterface(const QString &deviceId, QObject *parent)
+    : OrgKdeKdeconnectDeviceClipboardInterface(DaemonDbusInterface::activatedService(),
+                                               QLatin1String("/modules/kdeconnect/devices/%1/clipboard").arg(deviceId),
+                                               QDBusConnection::sessionBus(),
+                                               parent)
 {
+    connect(this, &OrgKdeKdeconnectDeviceClipboardInterface::autoShareDisabledChanged, this, &ClipboardDbusInterface::autoShareDisabledChangedProxy);
 }
 
-BigscreenDbusInterface::~BigscreenDbusInterface()
-{
-}
+#include "moc_dbusinterfaces.cpp"

@@ -9,6 +9,7 @@
 
 #include <QDir>
 
+#include "deviceinfo.h"
 #include "kdeconnectcore_export.h"
 
 class QSslCertificate;
@@ -16,12 +17,7 @@ class QSslCertificate;
 class KDECONNECTCORE_EXPORT KdeConnectConfig
 {
 public:
-    struct DeviceInfo {
-        QString deviceName;
-        QString deviceType;
-    };
-
-    static KdeConnectConfig& instance();
+    static KdeConnectConfig &instance();
 
     /*
      * Our own info
@@ -29,38 +25,40 @@ public:
 
     QString deviceId();
     QString name();
-    QString deviceType();
-
+    DeviceType deviceType();
+    QSslCertificate certificate();
+    DeviceInfo deviceInfo();
     QString privateKeyPath();
     QString certificatePath();
-    QSslCertificate certificate();
 
-    void setName(const QString& name);
+    void setName(const QString &name);
 
     /*
      * Trusted devices
      */
 
-    QStringList trustedDevices(); //list of ids
-    void removeTrustedDevice(const QString& id);
-    void addTrustedDevice(const QString& id, const QString& name, const QString& type);
-    KdeConnectConfig::DeviceInfo getTrustedDevice(const QString& id);
+    QStringList trustedDevices(); // list of ids
+    void removeTrustedDevice(const QString &id);
+    void addTrustedDevice(const DeviceInfo &deviceInfo);
+    void updateTrustedDeviceInfo(const DeviceInfo &deviceInfo);
+    DeviceInfo getTrustedDevice(const QString &id);
+    QSslCertificate getTrustedDeviceCertificate(const QString &id);
 
-    void setDeviceProperty(const QString& deviceId, const QString& name, const QString& value);
-    QString getDeviceProperty(const QString& deviceId, const QString& name, const QString& defaultValue = QString());
+    void setDeviceProperty(const QString &deviceId, const QString &name, const QString &value);
+    QString getDeviceProperty(const QString &deviceId, const QString &name, const QString &defaultValue = QString());
 
     // Custom devices
-    void setCustomDevices(const QStringList& addresses);
+    void setCustomDevices(const QStringList &addresses);
     QStringList customDevices() const;
 
     /*
      * Paths for config files, there is no guarantee the directories already exist
      */
     QDir baseConfigDir();
-    QDir deviceConfigDir(const QString& deviceId);
-    QDir pluginConfigDir(const QString& deviceId, const QString& pluginName); //Used by KdeConnectPluginConfig
+    QDir deviceConfigDir(const QString &deviceId);
+    QDir pluginConfigDir(const QString &deviceId, const QString &pluginName); // Used by KdeConnectPluginConfig
 
-#ifdef USE_PRIVATE_DBUS
+#ifdef Q_OS_MAC
     /*
      * Get private DBus Address when use private DBus
      */
@@ -70,12 +68,13 @@ public:
 private:
     KdeConnectConfig();
 
-    void loadPrivateKey();
-    void generatePrivateKey(const QString&  path);
-    void loadCertificate();
-    void generateCertificate(const QString&  path);
+    void loadOrGeneratePrivateKeyAndCertificate(const QString &keyPath, const QString &certPath);
+    bool loadPrivateKey(const QString &path);
+    bool loadCertificate(const QString &path);
+    void generatePrivateKey(const QString &path);
+    void generateCertificate(const QString &path);
 
-    struct KdeConnectConfigPrivate* d;
+    struct KdeConnectConfigPrivate *d;
 };
 
 #endif

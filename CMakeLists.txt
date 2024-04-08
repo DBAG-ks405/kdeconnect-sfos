@@ -1,23 +1,17 @@
-cmake_minimum_required(VERSION 3.0)
+cmake_minimum_required(VERSION 3.16)
 
 # KDE Release Service Version, managed by release script
-set (RELEASE_SERVICE_VERSION_MAJOR "21")
+set (RELEASE_SERVICE_VERSION_MAJOR "24")
 set (RELEASE_SERVICE_VERSION_MINOR "04")
-set (RELEASE_SERVICE_VERSION_MICRO "1")
+set (RELEASE_SERVICE_VERSION_MICRO "70")
 set (RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE_VERSION_MINOR}.${RELEASE_SERVICE_VERSION_MICRO}")
 
 project(kdeconnect VERSION ${RELEASE_SERVICE_VERSION})
 
-if (SAILFISHOS)
-    set(KF5_MIN_VERSION "5.36.0")
-    set(QT_MIN_VERSION "5.6.0")
-else()
-    set(KF5_MIN_VERSION "5.71.0")
-    set(QT_MIN_VERSION "5.10.0")
-endif()
-set(QCA_MIN_VERSION "2.1.0")
+set(KF_MIN_VERSION "5.240")
+set(QT_MIN_VERSION "6.6.0")
 
-find_package(ECM ${KF5_MIN_VERSION} REQUIRED NO_MODULE)
+find_package(ECM ${KF_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
 
 include(KDEInstallDirs)
@@ -29,9 +23,12 @@ include(ECMInstallIcons)
 include(ECMQtDeclareLoggingCategory)
 include(FeatureSummary)
 include(GenerateExportHeader)
-if (NOT SAILFISHOS)
-    include(ECMQMLModules)
-endif()
+include(ECMGenerateQmlTypes)
+include(KDEClangFormat)
+include(KDEGitCommitHooks)
+include(ECMFindQmlModule)
+include(ECMQmlModule)
+include(ECMDeprecationSettings)
 
 include(KDEConnectMacros.cmake)
 
@@ -40,108 +37,114 @@ ecm_setup_version(${RELEASE_SERVICE_VERSION}
     VERSION_HEADER ${CMAKE_CURRENT_BINARY_DIR}/kdeconnect-version.h
 )
 
+ecm_set_disabled_deprecation_versions(
+    QT 5.15
+    KF 5.110
+)
+
 # Make the version header available by linking against kdeconnectversion
 add_library(kdeconnectversion INTERFACE)
 target_include_directories(kdeconnectversion INTERFACE ${CMAKE_CURRENT_BINARY_DIR})
 
-if (SAILFISHOS)
-    set(QT5_REQUIRED_COMPONENTS DBus Quick Network Multimedia)
-    set(KF5_REQUIRED_COMPONENTS I18n CoreAddons Config)
-    set(KF5_OPTIONAL_COMPONENTS)
+set_package_properties(KF6Kirigami2 PROPERTIES
+    DESCRIPTION "QtQuick plugins to build user interfaces based on KDE UX guidelines"
+    PURPOSE "Required for KDE Connect's QML-based GUI applications"
+    URL "https://www.kde.org/products/kirigami/"
+    TYPE RUNTIME
+)
 
-    set(Qca_LIBRARY CONAN_PKG::Qca-qt5)
+find_package(KF6KirigamiAddons 0.11 REQUIRED)
+set_package_properties(KF6KirigamiAddons PROPERTIES
+    TYPE REQUIRED
+    PURPOSE "Required runtime dependency (all the modules are required)"
+)
 
-    add_definitions(-DSAILFISHOS)
+if(UNIX AND NOT APPLE)
+    option(WITH_X11 "Build with X11 support" ON)
+    option(WITH_PULSEAUDIO "Build with Pulseaudio support" ON)
 else()
-    find_package(Qca-qt5 ${QCA_MIN_VERSION} REQUIRED)
-    set(Qca_LIBRARY qca-qt5)
-
-    set(QT5_REQUIRED_COMPONENTS DBus Quick QuickControls2 Network Multimedia)
-
-    set(KF5_REQUIRED_COMPONENTS I18n ConfigWidgets DBusAddons IconThemes Notifications KIO KCMUtils Service Solid Kirigami2 People)
-    set(KF5_OPTIONAL_COMPONENTS DocTools)
-
-    set_package_properties(KF5Kirigami2 PROPERTIES
-        DESCRIPTION "QtQuick plugins to build user interfaces based on KDE UX guidelines"
-        PURPOSE "Required for KDE Connect's QML-based GUI applications"
-        URL "https://www.kde.org/products/kirigami/"
-        TYPE RUNTIME
-    )
-
-    if(UNIX AND NOT APPLE)
-        find_package(KF5PulseAudioQt)
-    endif()
-
-    find_package(KF5PeopleVCard)
-    set_package_properties(KF5PeopleVCard PROPERTIES
-        PURPOSE "Read vcards from the file system"
-        URL "https://invent.kde.org/pim/kpeoplevcard"
-        TYPE RUNTIME
-    )
-
-    add_definitions(-DHAVE_KIO)
-
-    ecm_find_qmlmodule(org.kde.people 1.0)
-    ecm_find_qmlmodule(QtQuick.Particles 2.0)
-
+    set(WITH_X11 OFF)
+    set(WITH_PULSEAUDIO OFF)
 endif()
+
+if(UNIX AND NOT APPLE)
+    find_package(KF6Package REQUIRED)
+    if (WITH_PULSEAUDIO)
+        find_package(KF6PulseAudioQt REQUIRED)
+    endif()
+    find_package(QtWaylandScanner REQUIRED)
+    find_package(Wayland 1.9 REQUIRED Client)
+    find_package(Qt6 REQUIRED COMPONENTS WaylandClient)
+    find_package(WaylandProtocols REQUIRED)
+    pkg_check_modules(XkbCommon IMPORTED_TARGET xkbcommon)
+    find_package(PkgConfig QUIET REQUIRED)
+    pkg_check_modules(DBus REQUIRED IMPORTED_TARGET dbus-1)
+endif()
+
+if (NOT WIN32)
+    find_package(KF6StatusNotifierItem ${KF_MIN_VERSION} REQUIRED)
+endif()
+
+#ecm_find_qmlmodule(org.kde.people 1.0) FIXME This results in KPeople code being called which triggers DBus calls which breaks the Windows CI
+ecm_find_qmlmodule(QtQuick.Particles 2.0)
 
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING -DQT_NO_KEYWORDS -DQT_NO_CAST_FROM_ASCII)
 
-find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS ${QT5_REQUIRED_COMPONENTS})
-if (UNIX AND NOT APPLE AND NOT SAILFISHOS)
-    find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS X11Extras)
-endif()
-find_package(KF5 ${KF5_MIN_VERSION} REQUIRED COMPONENTS ${KF5_REQUIRED_COMPONENTS})
-if (KF5_OPTIONAL_COMPONENTS)
-    find_package(KF5 ${KF5_MIN_VERSION} COMPONENTS ${KF5_OPTIONAL_COMPONENTS})
-endif()
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick QuickControls2 Network Multimedia)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS I18n ConfigWidgets DBusAddons IconThemes Notifications
+    KIO KCMUtils Service Solid Kirigami People WindowSystem GuiAddons DocTools)
 
-if (NOT ZSH_AUTOCOMPLETE_DIR)
-set(ZSH_AUTOCOMPLETE_DIR "${KDE_INSTALL_DATADIR}/zsh/site-functions")
-endif()
-
-option(PRIVATE_DBUS_ENABLED "Use private dbus session for kdeconnect" OFF)
-if(PRIVATE_DBUS_ENABLED OR APPLE)
-    add_compile_definitions(USE_PRIVATE_DBUS)
+if (WIN32)
+    get_filename_component(WINDOWS_KITS_DIR
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]" ABSOLUTE)
+    file(READ "${WINDOWS_KITS_DIR}/SDKManifest.xml" SDK_MANIFEST)
+    string(REGEX MATCH "PlatformIdentity[^\n]*" PLATFORM_IDENTITY "${SDK_MANIFEST}" )
+    string(REGEX MATCH "[0-9][0-9][0-9][0-9][0-9]" WIN_SDK_VERSION "${PLATFORM_IDENTITY}" )
+    add_compile_definitions(WIN_SDK_VERSION=${WIN_SDK_VERSION})
 endif()
 
 add_subdirectory(core)
 add_subdirectory(plugins)
 add_subdirectory(interfaces)
 
-if (NOT SAILFISHOS)
+find_package(KF6QQC2DesktopStyle ${KF_MIN_VERSION} REQUIRED)
+set_package_properties(KF6QQC2DesktopStyle PROPERTIES TYPE RUNTIME)
 
-    add_subdirectory(icons)
-    add_subdirectory(data)
-    add_subdirectory(cli)
-    add_subdirectory(declarativeplugin)
+add_subdirectory(icons)
+add_subdirectory(data)
+add_subdirectory(cli)
+add_subdirectory(declarativeplugin)
 
-    add_subdirectory(kcm)
-    add_subdirectory(kcmplugin)
-    add_subdirectory(daemon)
-    add_subdirectory(app)
-    add_subdirectory(indicator)
-    add_subdirectory(urlhandler)
-    add_subdirectory(nautilus-extension)
-    add_subdirectory(fileitemactionplugin)
-    add_subdirectory(smsapp)
-    add_subdirectory(settings)
+add_subdirectory(kcm)
+add_subdirectory(kcmplugin)
+add_subdirectory(daemon)
+add_subdirectory(app)
+add_subdirectory(indicator)
+add_subdirectory(urlhandler)
+add_subdirectory(nautilus-extension)
+add_subdirectory(fileitemactionplugin)
+add_subdirectory(smsapp)
+add_subdirectory(settings)
 
-    if(NOT WIN32)
-        add_subdirectory(kio)
-        add_subdirectory(plasmoid)
-    endif()
+if(NOT WIN32 AND NOT APPLE)
+    add_subdirectory(kio)
+    add_subdirectory(plasmoid)
 endif()
 
-if(KF5DocTools_FOUND)
-    add_subdirectory(doc)
-endif()
+add_subdirectory(doc)
+kdoctools_install(po)
+
+ki18n_install(po)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
 ecm_qt_install_logging_categories(EXPORT kdeconnect-kde FILE kdeconnect-kde.categories SORT DESTINATION "${KDE_INSTALL_LOGGINGCATEGORIESDIR}")
+
+file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
+kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
+
+kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

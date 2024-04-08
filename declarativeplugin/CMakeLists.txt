@@ -1,25 +1,30 @@
-add_library(kdeconnectdeclarativeplugin SHARED
+ecm_add_qml_module(kdeconnectdeclarativeplugin URI "org.kde.kdeconnect" VERSION 1.0)
+
+target_sources(kdeconnectdeclarativeplugin PRIVATE
     kdeconnectdeclarativeplugin.cpp
     responsewaiter.cpp
     objectfactory.cpp
-    resources.qrc
-)
-target_link_libraries(kdeconnectdeclarativeplugin
-    Qt5::Qml
-    kdeconnectinterfaces
-    kdeconnectcore
+    pointerlocker.cpp
 )
 
-install(TARGETS kdeconnectdeclarativeplugin DESTINATION ${QML_INSTALL_DIR}/org/kde/kdeconnect)
-install(FILES qmldir DESTINATION ${QML_INSTALL_DIR}/org/kde/kdeconnect)
+ecm_target_qml_sources(kdeconnectdeclarativeplugin
+    SOURCES
+    qml/DBusProperty.qml
+    qml/PluginChecker.qml
+    qml/RemoteKeyboard.qml
+    VERSION 1.0)
 
-# So qml apps using this plugin can be run from build/bin directory
-add_custom_target(copy_to_build_dir_bin)
-file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/bin/org/kde/kdeconnect)
-add_custom_command(TARGET copy_to_build_dir_bin
-                   COMMAND ${CMAKE_COMMAND} -E
-                   copy ${CMAKE_CURRENT_SOURCE_DIR}/qmldir ${CMAKE_BINARY_DIR}/bin/org/kde/kdeconnect/)
-add_dependencies(kdeconnectdeclarativeplugin copy_to_build_dir_bin)
-set_target_properties(kdeconnectdeclarativeplugin
-    PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/org/kde/kdeconnect/
-)
+if(UNIX AND NOT APPLE)
+    qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
+        ${WaylandProtocols_DATADIR}/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml)
+    qt6_generate_wayland_protocol_client_sources(kdeconnectdeclarativeplugin FILES
+        ${WaylandProtocols_DATADIR}/unstable/relative-pointer/relative-pointer-unstable-v1.xml)
+
+    target_sources(kdeconnectdeclarativeplugin PRIVATE ${wayland_SRCS})
+    target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Wayland::Client Qt::WaylandClient Qt::GuiPrivate)
+    target_sources(kdeconnectdeclarativeplugin PUBLIC pointerlockerwayland.cpp)
+endif()
+
+target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Qt::Quick kdeconnectinterfaces kdeconnectcore)
+
+ecm_finalize_qml_module(kdeconnectdeclarativeplugin DESTINATION ${KDE_INSTALL_QMLDIR})

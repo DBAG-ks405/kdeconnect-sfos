@@ -7,46 +7,43 @@
 #ifndef BLUETOOTHDEVICELINK_H
 #define BLUETOOTHDEVICELINK_H
 
-#include <QObject>
-#include <QString>
 #include <QBluetoothSocket>
+#include <QObject>
 #include <QSslCertificate>
+#include <QString>
 
 #include "../devicelink.h"
-#include "../devicelinereader.h"
-#include "bluetoothpairinghandler.h"
 
 class ConnectionMultiplexer;
 class MultiplexChannel;
+class BluetoothLinkProvider;
 
-class KDECONNECTCORE_EXPORT BluetoothDeviceLink
-    : public DeviceLink
+class KDECONNECTCORE_EXPORT BluetoothDeviceLink : public DeviceLink
 {
     Q_OBJECT
 
 public:
-    BluetoothDeviceLink(const QString& deviceId, LinkProvider* parent, ConnectionMultiplexer* connection, QSharedPointer<MultiplexChannel> socket);
+    BluetoothDeviceLink(const DeviceInfo &deviceInfo,
+                        BluetoothLinkProvider *parent,
+                        ConnectionMultiplexer *connection,
+                        QSharedPointer<MultiplexChannel> socket);
 
-    virtual QString name() override;
-    bool sendPacket(NetworkPacket& np) override;
+    bool sendPacket(NetworkPacket &np) override;
 
-    virtual void userRequestsPair() override;
-    virtual void userRequestsUnpair() override;
-
-    virtual bool linkShouldBeKeptAlive() override;
-    QSslCertificate certificate() const override;
+    DeviceInfo deviceInfo() const override
+    {
+        return mDeviceInfo;
+    }
 
 private Q_SLOTS:
     void dataReceived();
 
 private:
-    DeviceLineReader* mSocketReader;
-    ConnectionMultiplexer* mConnection;
+    ConnectionMultiplexer *mConnection;
     QSharedPointer<MultiplexChannel> mChannel;
-    BluetoothPairingHandler* mPairingHandler;
+    DeviceInfo mDeviceInfo;
 
     void sendMessage(const QString mMessage);
-
 };
 
 #endif

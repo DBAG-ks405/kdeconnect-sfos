@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef CONNECTIVITY_REPORT_H
-#define CONNECTIVITY_REPORT_H
+#pragma once
 
 #include <core/kdeconnectplugin.h>
 
@@ -32,15 +31,7 @@
  */
 #define PACKET_TYPE_CONNECTIVITY_REPORT QStringLiteral("kdeconnect.connectivity_report")
 
-/**
- * Packet sent to request the current connectivity state
- * <p>
- * The request packet shall contain no body
- */
-#define PACKET_TYPE_CONNECTIVITY_REPORT_REQUEST QStringLiteral("kdeconnect.connectivity_report.request")
-
-class ConnectivityReportPlugin
-    : public KdeConnectPlugin
+class ConnectivityReportPlugin : public KdeConnectPlugin
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.kde.kdeconnect.device.connectivity_report")
@@ -48,10 +39,9 @@ class ConnectivityReportPlugin
     Q_PROPERTY(int cellularNetworkStrength READ cellularNetworkStrength NOTIFY refreshed)
 
 public:
-    explicit ConnectivityReportPlugin(QObject* parent, const QVariantList& args);
+    using KdeConnectPlugin::KdeConnectPlugin;
 
-    bool receivePacket(const NetworkPacket& np) override;
-    void connected() override;
+    void receivePacket(const NetworkPacket &np) override;
     QString dbusPath() const override;
 
     QString cellularNetworkType() const;
@@ -64,5 +54,3 @@ private:
     QString m_cellularNetworkType;
     int m_cellularNetworkStrength = -1;
 };
-
-#endif

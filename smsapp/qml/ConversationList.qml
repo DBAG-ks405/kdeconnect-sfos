@@ -6,13 +6,14 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.5
-import QtQuick.Controls 2.1
-import QtQuick.Layouts 1.1
-import org.kde.people 1.0
-import org.kde.kirigami 2.12 as Kirigami
-import org.kde.kdeconnect 1.0
-import org.kde.kdeconnect.sms 1.0
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import org.kde.people
+import org.kde.kirigami as Kirigami
+import org.kde.kirigami.delegates as KirigamiDelegates
+import org.kde.kdeconnect
+import org.kde.kdeconnect.sms
 
 Kirigami.ScrollablePage
 {
@@ -35,38 +36,19 @@ Kirigami.ScrollablePage
         }
     }
 
-    contextualActions: [
-        Kirigami.Action {
-            text: i18nd("kdeconnect-sms", "Refresh")
-            icon.name: "view-refresh"
-            enabled: devicesCombo.count > 0
-            onTriggered: {
-                conversationListModel.refresh()
-            }
-        }
-    ]
-
-    Label {
-        id: searchResultIndiactor
-        visible: deviceConnected && view.count == 0 && view.headerItem.childAt(0, 0).text.length != 0
-        anchors.centerIn: parent
-        text: i18nd("kdeconnect-sms", "No matched results found : (")
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-    }
-
     ColumnLayout {
         id: loadingMessage
-        visible: deviceConnected && view.count == 0 && view.headerItem.childAt(0, 0).text.length == 0
+        visible: deviceConnected && view.count == 0 && currentSearchText.length == 0
         anchors.centerIn: parent
 
         BusyIndicator {
+            visible: loadingMessage.visible
             running: loadingMessage.visible
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
         }
 
         Label {
-            text: "Loading conversations from device. If this takes a long time, please wake up your device and then click refresh."
+            text: i18nd("kdeconnect-sms", "Loading conversations from device. If this takes a long time, please wake up your device and then click Refresh.")
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
             Layout.preferredWidth: page.width / 2
             horizontalAlignment: Text.AlignHCenter
@@ -74,16 +56,24 @@ Kirigami.ScrollablePage
         }
 
         Label {
-            text: "Tip: If you plug in your device, it should not go into doze mode and should load quickly."
+            text: i18nd("kdeconnect-sms", "Tip: If you plug in your device, it should not go into doze mode and should load quickly.")
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
             Layout.preferredWidth: page.width / 2
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
         }
+
+        Button {
+            text: i18nd("kdeconnect-sms", "Refresh")
+            icon.name: "view-refresh"
+            Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
+            onClicked: {
+                conversationListModel.refresh();
+            }
+        }
     }
 
-    property string initialMessage
-    property string initialDevice
+    property string initialMessage : AppData.initialMessage
 
     header: Kirigami.InlineMessage {
         Layout.fillWidth: true
@@ -92,42 +82,89 @@ Kirigami.ScrollablePage
 
         actions: [
           Kirigami.Action {
-              iconName: "dialog-cancel"
+              icon.name: "dialog-cancel"
               text: i18nd("kdeconnect-sms", "Cancel")
               onTriggered: initialMessage = ""
             }
         ]
     }
 
-    footer: ComboBox {
-        id: devicesCombo
-        enabled: count > 0
-        displayText: !enabled ? i18nd("kdeconnect-sms", "No devices available") : undefined
-        model: DevicesSortProxyModel {
-            id: devicesModel
-            //TODO: make it possible to filter if they can do sms
-            sourceModel: DevicesModel { displayFilter: DevicesModel.Paired | DevicesModel.Reachable }
-            onRowsInserted: if (devicesCombo.currentIndex < 0) {
-                if (page.initialDevice)
-                    devicesCombo.currentIndex = devicesModel.rowForDevice(page.initialDevice);
-                else
-                    devicesCombo.currentIndex = 0
-            }
-        }
-        textRole: "display"
-    }
+    property int devicesCount
 
-    readonly property bool deviceConnected: devicesCombo.enabled
-    readonly property QtObject device: devicesCombo.currentIndex >= 0 ? devicesModel.data(devicesModel.index(devicesCombo.currentIndex, 0), DevicesModel.DeviceRole) : null
-    readonly property alias lastDeviceId: conversationListModel.deviceId
+    readonly property bool deviceConnected: devicesCount > 0
+    property string currentSearchText
 
     Component {
         id: chatView
         ConversationDisplay {
-            deviceId: page.lastDeviceId
             deviceConnected: page.deviceConnected
         }
     }
+
+    titleDelegate: RowLayout {
+        id: headerLayout
+        Keys.forwardTo: [filter]
+        Kirigami.SearchField {
+            /**
+             * Used as the filter of the list of messages
+             */
+            id: filter
+            Layout.fillWidth: true
+            placeholderText: i18nd("kdeconnect-sms", "Search or start a conversation")
+            onTextChanged: {
+                currentSearchText = filter.text;
+                if (filter.text != "") {
+                    view.model.setConversationsFilterRole(ConversationListModel.AddressesRole)
+                } else {
+                    view.model.setConversationsFilterRole(ConversationListModel.ConversationIdRole)
+                }
+                view.model.setFilterFixedString(SmsHelper.canonicalizePhoneNumber(filter.text))
+
+                view.currentIndex = 0
+                filter.forceActiveFocus();
+            }
+            Keys.onReturnPressed: event => {
+                event.accepted = true
+                view.currentItem.startChat()
+            }
+            Keys.onEscapePressed: event => {
+                event.accepted = filter.text != ""
+                filter.text = ""
+            }
+            Shortcut {
+                sequence: "Ctrl+F"
+                onActivated: filter.forceActiveFocus()
+            }
+        }
+
+        Button {
+            id: newButton
+            icon.name: "list-add"
+            enabled: SmsHelper.isAddressValid(filter.text) && deviceConnected
+            ToolTip.visible: hovered
+            ToolTip.delay: Qt.styleHints.mousePressAndHoldInterval
+            ToolTip.text: i18nd("kdeconnect-sms", "Start new conversation")
+
+            onClicked: {
+                // We have to disable the filter temporarily in order to avoid getting key inputs accidently while processing the request
+                filter.enabled = false
+
+                // If the address entered by the user already exists then ignore adding new contact
+                if (!view.model.doesAddressExists(filter.text) && SmsHelper.isAddressValid(filter.text)) {
+                    conversationListModel.createConversationForAddress(filter.text)
+                    view.currentIndex = 0
+                }
+                filter.enabled = true
+            }
+
+            Shortcut {
+                sequence: "Ctrl+N"
+                onActivated: newButton.clicked()
+            }
+        }
+    }
+
+    property alias conversationListModel: conversationListModel
 
     ListView {
         id: view
@@ -138,104 +175,35 @@ Kirigami.ScrollablePage
             filterCaseSensitivity: Qt.CaseInsensitive
             sourceModel: ConversationListModel {
                 id: conversationListModel
-                deviceId: device ? device.id() : ""
+                deviceId: AppData.deviceId
             }
         }
-
-        header: RowLayout {
-            width: parent.width
-            z: 10
-            Keys.forwardTo: [filter]
-            TextField {
-                /**
-                 * Used as the filter of the list of messages
-                 */
-                id: filter
-                placeholderText: i18nd("kdeconnect-sms", "Filter...")
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                onTextChanged: {
-                    if (filter.text != "") {
-                        view.model.setConversationsFilterRole(ConversationListModel.AddressesRole)
-                    } else {
-                        view.model.setConversationsFilterRole(ConversationListModel.ConversationIdRole)
-                    }
-                    view.model.setFilterFixedString(SmsHelper.canonicalizePhoneNumber(filter.text))
-
-                    view.currentIndex = 0
-                }
-                onAccepted: {
-                    view.currentItem.startChat()
-                }
-                Keys.onReturnPressed: {
-                    event.accepted = true
-                    filter.onAccepted()
-                }
-                Keys.onEscapePressed: {
-                    event.accepted = filter.text != ""
-                    filter.text = ""
-                }
-                Shortcut {
-                    sequence: "Ctrl+F"
-                    onActivated: filter.forceActiveFocus()
-                }
-            }
-
-            Button {
-                id: newButton
-                text: i18nd("kdeconnect-sms", "New")
-                visible: true
-                enabled: SmsHelper.isAddressValid(filter.text) && deviceConnected
-                ToolTip.visible: hovered
-                ToolTip.delay: Qt.styleHints.mousePressAndHoldInterval
-                ToolTip.text: i18nd("kdeconnect-sms", "Start new conversation")
-
-                onClicked: {
-                    // We have to disable the filter temporarily in order to avoid getting key inputs accidently while processing the request
-                    filter.enabled = false
-
-                    // If the address entered by the user already exists then ignore adding new contact
-                    if (!view.model.doesAddressExists(filter.text) && SmsHelper.isAddressValid(filter.text)) {
-                        conversationListModel.createConversationForAddress(filter.text)
-                        view.currentIndex = 0
-                    }
-                    filter.enabled = true
-                }
-
-                Shortcut {
-                    sequence: "Ctrl+N"
-                    onActivated: newButton.onClicked()
-                }
-            }
-        }
-
-        headerPositioning: ListView.OverlayHeader
 
         Keys.forwardTo: [headerItem]
 
-        delegate: Kirigami.BasicListItem
+        delegate: KirigamiDelegates.SubtitleDelegate
         {
             id: listItem
-            icon: decoration
-            reserveSpaceForIcon: true
-            label: display
+            icon.name: decoration
+            text: displayNames
             subtitle: toolTip
+            width: view.width
 
             property var thumbnail: attachmentPreview
 
             function startChat() {
+                view.currentItem.forceActiveFocus();
                 applicationWindow().pageStack.push(chatView, {
                                                        addresses: addresses,
                                                        conversationId: model.conversationId,
                                                        isMultitarget: isMultitarget,
-                                                       initialMessage: page.initialMessage,
-                                                       device: device})
+                                                       initialMessage: page.initialMessage})
                 initialMessage = ""
             }
 
             onClicked: {
-                startChat();
                 view.currentIndex = index
+                startChat();
             }
 
             Kirigami.Icon {
@@ -256,18 +224,27 @@ Kirigami.ScrollablePage
                 Layout.minimumHeight: size
                 Layout.maximumHeight: size
                 Layout.minimumWidth: size
-                selected: (listItem.highlighted || listItem.checked || (listItem.pressed && listItem.supportsMouseEvents))
+                selected: (listItem.highlighted || listItem.checked || listItem.pressed)
                 opacity: 1
-                visible: source != undefined
+                visible: source !== undefined
             }
 
             // Keep the currently-open chat highlighted even if this element is not focused
-            highlighted: view.currentIndex == index
+            highlighted: ListView.isCurrentItem
         }
 
         Component.onCompleted: {
             currentIndex = -1
             focus = true
+        }
+
+        Kirigami.PlaceholderMessage {
+            // FIXME: not accessible. screen readers won't read this.
+            //        https://invent.kde.org/frameworks/kirigami/-/merge_requests/1482
+            anchors.centerIn: parent
+            width: parent.width - (Kirigami.Units.largeSpacing * 4)
+            visible: deviceConnected && view.count == 0 && currentSearchText.length != 0
+            text: i18ndc("kdeconnect-sms", "Placeholder message text when no messages are found", "No matches")
         }
     }
 }

@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.12
-import QtQuick.Layouts 1.12
-import QtQuick.Controls 2.12
-import QtGraphicalEffects 1.12
-import org.kde.kirigami 2.13 as Kirigami
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.components as KirigamiComponents
 
 Item {
     id: root
@@ -21,11 +21,11 @@ Item {
     property date dateTime
     property string name
     property bool multiTarget
-    property var attachmentList
+    property var attachmentList: []
 
     signal messageCopyRequested(string message)
 
-    Kirigami.Avatar {
+    KirigamiComponents.Avatar {
         id: avatar
         width: visible ? Kirigami.Units.gridUnit * 2 : 0
         height: width
@@ -75,7 +75,7 @@ Item {
                         contextMenu.open();
                     }
                 }
-                onPressAndHold: {
+                onPressAndHold: mouse => {
                     var selectStart = messageLabel.selectionStart;
                     var selectEnd = messageLabel.selectionEnd;
                     selectedText = messageLabel.selectedText;
@@ -89,7 +89,6 @@ Item {
             Column {
                 id: messageColumn
                 width: parent.width
-                height: childrenRect.height
 
                 property int contentWidth: Math.max(Math.max(messageLabel.implicitWidth, attachmentGrid.implicitWidth), dateLabel.implicitWidth)
                 Label {

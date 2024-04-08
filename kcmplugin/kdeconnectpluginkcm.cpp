@@ -6,41 +6,17 @@
 
 #include "kdeconnectpluginkcm.h"
 
-#include <KAboutData>
-#include <KService>
-
-struct KdeConnectPluginKcmPrivate
+KdeConnectPluginKcm::KdeConnectPluginKcm(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
+#if QT_VERSION_MAJOR < 6
+    : KCModule(qobject_cast<QWidget *>(parent), args)
+#else
+    : KCModule(parent)
+#endif
+    , m_deviceId(args.at(0).toString())
+    // The plugin name is the KCMs ID with the postfix removed
+    , m_config(new KdeConnectPluginConfig(m_deviceId, data.pluginId().remove(QLatin1String("_config")), this))
 {
-    QString m_deviceId;
-    QString m_pluginName;
-    KdeConnectPluginConfig* m_config;
-};
-
-KdeConnectPluginKcm::KdeConnectPluginKcm(QWidget* parent, const QVariantList& args, const QString& componentName)
-    : KCModule(parent, args)
-    , d(new KdeConnectPluginKcmPrivate())
-{
-
-    d->m_deviceId = args.at(0).toString();
-    //The parent of the config should be the plugin itself
-    d->m_pluginName = KService::serviceByDesktopName(componentName).constData()->property(QStringLiteral("X-KDE-ParentComponents")).toString();
-
-    d->m_config = new KdeConnectPluginConfig(d->m_deviceId, d->m_pluginName);
+    Q_ASSERT(data.isValid()); // Even if we have empty metadata, it should be valid!
 }
 
-KdeConnectPluginKcm::~KdeConnectPluginKcm()
-{
-    delete d->m_config;
-}
-
-KdeConnectPluginConfig* KdeConnectPluginKcm::config() const
-{
-    return d->m_config;
-}
-
-QString KdeConnectPluginKcm::deviceId() const
-{
-    return d->m_deviceId;
-}
-
-
+#include "moc_kdeconnectpluginkcm.cpp"

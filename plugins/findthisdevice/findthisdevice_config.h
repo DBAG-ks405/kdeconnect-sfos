@@ -4,33 +4,22 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef FINDTHISDEVICE_CONFIG_H
-#define FINDTHISDEVICE_CONFIG_H
+#pragma once
 
+#include "ui_findthisdevice_config.h"
 #include <kcmplugin/kdeconnectpluginkcm.h>
 
-namespace Ui {
-class FindThisDeviceConfigUi;
-}
-
-class FindThisDeviceConfig
-    : public KdeConnectPluginKcm
+class FindThisDeviceConfig : public KdeConnectPluginKcm
 {
     Q_OBJECT
 public:
-    FindThisDeviceConfig(QWidget* parent, const QVariantList&);
-    ~FindThisDeviceConfig() override;
+    FindThisDeviceConfig(QObject *parent, const KPluginMetaData &data, const QVariantList &);
 
-public Q_SLOTS:
     void save() override;
     void load() override;
     void defaults() override;
 
-private Q_SLOTS:
-    void playSound();
-
 private:
-    Ui::FindThisDeviceConfigUi* m_ui;
+    void playSound(const QUrl &soundUrl);
+    Ui::FindThisDeviceConfigUi m_ui;
 };
-
-#endif

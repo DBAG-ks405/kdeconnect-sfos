@@ -6,31 +6,26 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef MOUSEPADPLUGIN_H
-#define MOUSEPADPLUGIN_H
+#pragma once
 
-#include <core/kdeconnectplugin.h>
 #include <config-mousepad.h>
+#include <core/kdeconnectplugin.h>
 
 #include "abstractremoteinput.h"
 
 #define PACKET_TYPE_MOUSEPAD_KEYBOARDSTATE QLatin1String("kdeconnect.mousepad.keyboardstate")
 
-class MousepadPlugin
-    : public KdeConnectPlugin
+class MousepadPlugin : public KdeConnectPlugin
 {
     Q_OBJECT
 
 public:
-    explicit MousepadPlugin(QObject* parent, const QVariantList& args);
+    explicit MousepadPlugin(QObject *parent, const QVariantList &args);
     ~MousepadPlugin() override;
 
-    bool receivePacket(const NetworkPacket& np) override;
+    void receivePacket(const NetworkPacket &np) override;
     void connected() override;
 
 private:
-    AbstractRemoteInput* m_impl;
-
+    AbstractRemoteInput *m_impl;
 };
-
-#endif

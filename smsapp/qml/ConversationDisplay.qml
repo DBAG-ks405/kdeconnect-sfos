@@ -6,21 +6,18 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.1
-import QtQuick.Controls 2.2 as Controls
-import QtQuick.Layouts 1.1
-import org.kde.people 1.0
-import org.kde.kirigami 2.4 as Kirigami
-import org.kde.kdeconnect.sms 1.0
-import QtGraphicalEffects 1.0
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.people
+import org.kde.kirigami as Kirigami
+import org.kde.kdeconnect.sms
 
 Kirigami.ScrollablePage
 {
     id: page
 
     property bool deviceConnected
-    property string deviceId
-//     property QtObject device
     property string conversationId
     property bool isMultitarget
     property string initialMessage
@@ -29,7 +26,7 @@ Kirigami.ScrollablePage
     property bool isInitalized: false
 
     property var conversationModel: ConversationModel {
-        deviceId: page.deviceId
+        deviceId: AppData.deviceId
         threadId: page.conversationId
         addressList: page.addresses
 
@@ -43,7 +40,7 @@ Kirigami.ScrollablePage
 
     Component.onCompleted: {
         if (initialMessage.length > 0) {
-            messageField.text = initialMessage;
+            sendingArea.text = initialMessage;
             initialMessage = ""
         }
         if (conversationId == invalidId) {
@@ -79,7 +76,13 @@ Kirigami.ScrollablePage
 
         Controls.BusyIndicator {
             running: !isInitalized
+            anchors.centerIn: parent
         }
+
+        header: Item {
+            height: Kirigami.Units.largeSpacing * 2
+        }
+        headerPositioning: ListView.InlineHeader
 
         onContentHeightChanged: {
             if (viewport.contentHeight <= 0) {
@@ -144,15 +147,26 @@ Kirigami.ScrollablePage
             }
         }
 
-        onMovementEnded: {
+        /// As the user scrolls, load more messages when they get to the top.
+        /// This used to use the onMovementEnded signal, but at some point
+        /// that signal stopped being emitted reliably when scrolling with
+        /// the mouse. onContentYChanged is fine for our use, just a bit noisy.
+        onContentYChanged: {
             if (!isInitalized) {
                 return
             }
-            // Unset the highlightRangeMode if it was set previously
-            highlightRangeMode = ListView.ApplyRange
 
-            // If we have scrolled to the last message currently in the view, request some more
-            if (atYBeginning) {
+            // If we have scrolled near to the top, request more messages
+            // This threshold of visibleArea.yPosition has been chosen experimentally, but
+            // should generally be OK because it is defined as a ratio of the content to the visible
+            // area. As more messages get loaded into our view, this constant will start to be
+            // less-sane, meaning we will request messages earlier as the user scrolls back in time.
+            // This is probably a good thing, because it means that scrolling back further and further
+            // quickly, will be more likely to be smooth.
+            // Combined with `atYBeginning`, the view scrolls smoothly for me, long past the point where
+            // the rest of the app is stable, and past the point where Android can fetch messages fast
+            // enough.
+            if (visibleArea.yPosition < 0.075 || atYBeginning) {
                 // "Lock" the view to the message currently at the beginning of the view
                 // This prevents the view from snapping to the top of the messages we are about to request
                 currentIndex = 0 // Index 0 is the beginning of the view
@@ -169,6 +183,8 @@ Kirigami.ScrollablePage
     }
 
     footer: SendingArea {
+        id: sendingArea
+
         width: parent.width
         addresses: page.addresses
     }

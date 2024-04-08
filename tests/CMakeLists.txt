@@ -1,22 +1,23 @@
-find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS Test)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Test)
 
 set(kdeconnect_libraries
     kdeconnectcore
+    kdeconnectinterfaces
+    kdeconnectsmshelper
     kdeconnectversion
-    KF5::I18n
-    Qt5::DBus
-    Qt5::Network
-    Qt5::Test
+    KF6::I18n
+    KF6::KIOWidgets
+    Qt::DBus
+    Qt::Network
+    KF6::People
+    Qt::Qml
+    Qt::Test
 )
-
-if(${KF5KIO_FOUND})
-    list(APPEND kdeconnect_libraries KF5::KIOWidgets)
-endif()
 
 ecm_add_test(pluginloadtest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 ecm_add_test(sendfiletest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
-ecm_add_test(testsocketlinereader.cpp TEST_NAME testsocketlinereader LINK_LIBRARIES ${kdeconnect_libraries})
+ecm_add_test(smshelpertest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 
-if(PRIVATE_DBUS_ENABLED)
-    ecm_add_test(testprivatedbus.cpp LINK_LIBRARIES ${kdeconnect_libraries})
+if(MDNS_ENABLED)
+    ecm_add_test(mdnstest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 endif()

@@ -6,14 +6,52 @@
 
 #include "clipboardlistener.h"
 
+#include <KSystemClipboard>
+
+#include <QDateTime>
+#include <QMimeData>
+
+QString ClipboardListener::currentContent()
+{
+    return m_currentContent;
+}
+
+ClipboardListener::ClipboardContentType ClipboardListener::currentContentType()
+{
+    return m_currentContentType;
+}
+
+qint64 ClipboardListener::updateTimestamp()
+{
+    return m_updateTimestamp;
+}
+
+ClipboardListener *ClipboardListener::instance()
+{
+    static ClipboardListener *me = nullptr;
+    if (!me) {
+        me = new ClipboardListener();
+    }
+    return me;
+}
+
+void ClipboardListener::refreshContent(const QString &content, ClipboardListener::ClipboardContentType contentType)
+{
+    m_updateTimestamp = QDateTime::currentDateTime().toMSecsSinceEpoch();
+    m_currentContent = content;
+    m_currentContentType = contentType;
+}
+
 ClipboardListener::ClipboardListener()
-    : clipboard(QGuiApplication::clipboard())
+    : clipboard(KSystemClipboard::instance())
 {
 #ifdef Q_OS_MAC
-    connect(&m_clipboardMonitorTimer, &QTimer::timeout, this, [this](){ updateClipboard(QClipboard::Clipboard); });
-    m_clipboardMonitorTimer.start(1000);    // Refresh 1s
+    connect(&m_clipboardMonitorTimer, &QTimer::timeout, this, [this]() {
+        updateClipboard(QClipboard::Clipboard);
+    });
+    m_clipboardMonitorTimer.start(1000); // Refresh 1s
 #endif
-    connect(clipboard, &QClipboard::changed, this, &ClipboardListener::updateClipboard);
+    connect(clipboard, &KSystemClipboard::changed, this, &ClipboardListener::updateClipboard);
 }
 
 void ClipboardListener::updateClipboard(QClipboard::Mode mode)
@@ -22,30 +60,25 @@ void ClipboardListener::updateClipboard(QClipboard::Mode mode)
         return;
     }
 
-    QString content = clipboard->text();
+    ClipboardListener::ClipboardContentType contentType = ClipboardListener::ClipboardContentTypeUnknown;
+    if (clipboard->mimeData(mode) && clipboard->mimeData(mode)->data(QStringLiteral("x-kde-passwordManagerHint")) == QByteArrayLiteral("secret")) {
+        contentType = ClipboardListener::ClipboardContentTypePassword;
+    }
 
-    if (content == m_currentContent) {
+    const QString content = clipboard->text(QClipboard::Clipboard);
+    if (content == m_currentContent && contentType == m_currentContentType) {
         return;
     }
-    m_updateTimestamp = QDateTime::currentDateTime().toMSecsSinceEpoch();
-    m_currentContent = content;
-
-    Q_EMIT clipboardChanged(content);
+    refreshContent(content, contentType);
+    Q_EMIT clipboardChanged(content, contentType);
 }
 
-QString ClipboardListener::currentContent()
+void ClipboardListener::setText(const QString &content)
 {
-    return m_currentContent;
+    refreshContent(content, ClipboardListener::ClipboardContentTypeUnknown);
+    auto mime = new QMimeData;
+    mime->setText(content);
+    clipboard->setMimeData(mime, QClipboard::Clipboard);
 }
 
-qint64 ClipboardListener::updateTimestamp(){
-
-    return m_updateTimestamp;
-}
-
-void ClipboardListener::setText(const QString& content)
-{
-    m_updateTimestamp = QDateTime::currentDateTime().toMSecsSinceEpoch();
-    m_currentContent = content;
-    clipboard->setText(content);
-}
+#include "moc_clipboardlistener.cpp"

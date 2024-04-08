@@ -9,53 +9,39 @@
 #include <KPluginFactory>
 
 #include <QDBusConnection>
-#include <QProcess>
 #include <QDir>
-#include <QSettings>
 #include <QJsonDocument>
+#include <QProcess>
+#include <QSettings>
 
-#ifdef SAILFISHOS
-#define KCMUTILS_VERSION 0
-#else
 #include <KShell>
 #include <kcmutils_version.h>
-#endif
 
-#include <core/networkpacket.h>
-#include <core/device.h>
 #include <core/daemon.h>
+#include <core/device.h>
+#include <core/networkpacket.h>
+#include <core/openconfig.h>
 
 #include "plugin_runcommand_debug.h"
 
 #define PACKET_TYPE_RUNCOMMAND QStringLiteral("kdeconnect.runcommand")
 
-#ifdef Q_OS_WIN
-#define COMMAND "cmd"
-#define ARGS "/c"
-
-#else
 #define COMMAND "/bin/sh"
 #define ARGS "-c"
 
-#endif
-
 K_PLUGIN_CLASS_WITH_JSON(RunCommandPlugin, "kdeconnect_runcommand.json")
 
-RunCommandPlugin::RunCommandPlugin(QObject* parent, const QVariantList& args)
+RunCommandPlugin::RunCommandPlugin(QObject *parent, const QVariantList &args)
     : KdeConnectPlugin(parent, args)
 {
-    connect(config(), &KdeConnectPluginConfig::configChanged, this, &RunCommandPlugin::configChanged);
+    connect(config(), &KdeConnectPluginConfig::configChanged, this, &RunCommandPlugin::sendConfig);
 }
 
-RunCommandPlugin::~RunCommandPlugin()
-{
-}
-
-bool RunCommandPlugin::receivePacket(const NetworkPacket& np)
+void RunCommandPlugin::receivePacket(const NetworkPacket &np)
 {
     if (np.get<bool>(QStringLiteral("requestCommandList"), false)) {
         sendConfig();
-        return true;
+        return;
     }
 
     if (np.has(QStringLiteral("key"))) {
@@ -68,35 +54,30 @@ bool RunCommandPlugin::receivePacket(const NetworkPacket& np)
         }
         const QJsonObject commandJson = value.toObject();
         qCInfo(KDECONNECT_PLUGIN_RUNCOMMAND) << "Running:" << COMMAND << ARGS << commandJson[QStringLiteral("command")].toString();
-        QProcess::startDetached(QStringLiteral(COMMAND), QStringList()<< QStringLiteral(ARGS) << commandJson[QStringLiteral("command")].toString());
-        return true;
+#ifdef Q_OS_WIN
+        QProcess::startDetached(commandJson[QStringLiteral("command")].toString(), QStringList());
+#else
+        QProcess::startDetached(QStringLiteral(COMMAND), QStringList{QStringLiteral(ARGS), commandJson[QStringLiteral("command")].toString()});
+#endif
     } else if (np.has(QStringLiteral("setup"))) {
-        Daemon::instance()->openConfiguration(device()->id(), QStringLiteral("kdeconnect_runcommand"));
+        OpenConfig oc;
+        oc.openConfiguration(device()->id(), QStringLiteral("kdeconnect_runcommand"));
     }
-
-    return false;
 }
 
 void RunCommandPlugin::connected()
 {
-
     sendConfig();
 }
 
 void RunCommandPlugin::sendConfig()
 {
-    QString commands = config()->getString(QStringLiteral("commands"),QStringLiteral("{}"));
+    QString commands = config()->getString(QStringLiteral("commands"), QStringLiteral("{}"));
     NetworkPacket np(PACKET_TYPE_RUNCOMMAND, {{QStringLiteral("commandList"), commands}});
-
-    #if KCMUTILS_VERSION >= QT_VERSION_CHECK(5, 45, 0)
-        np.set<bool>(QStringLiteral("canAddCommand"), true);
-    #endif
+    np.set<bool>(QStringLiteral("canAddCommand"), true);
 
     sendPacket(np);
 }
 
-void RunCommandPlugin::configChanged() {
-    sendConfig();
-}
-
+#include "moc_runcommandplugin.cpp"
 #include "runcommandplugin.moc"

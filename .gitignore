@@ -1,4 +1,4 @@
-build
+/build*/
 clang
 *.kdev4
 Makefile
@@ -25,3 +25,13 @@ KDEConnect.includes
 
 CMakeLists.txt.user
 .DS_Store
+
+.clang-format
+/compile_commands.json
+.clangd
+.cache
+.idea
+/cmake-build*
+.clang-format
+app/resources.generated.qrc
+smsapp/resources.generated.qrc

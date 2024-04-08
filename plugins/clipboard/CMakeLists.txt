@@ -1,16 +1,16 @@
-set(debug_file_SRCS)
-ecm_qt_declare_logging_category(
-    debug_file_SRCS HEADER plugin_clipboard_debug.h
-    IDENTIFIER KDECONNECT_PLUGIN_CLIPBOARD CATEGORY_NAME kdeconnect.plugin.clipboard
-    DEFAULT_SEVERITY Warning
-    EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (plugin clipboard)")
+kdeconnect_add_plugin(kdeconnect_clipboard SOURCES clipboardplugin.cpp clipboardlistener.cpp)
 
-set(kdeconnect_clipboard_SRCS
-    clipboardplugin.cpp
-    clipboardlistener.cpp
-    ${debug_file_SRCS}
+target_link_libraries(kdeconnect_clipboard kdeconnectcore
+    Qt::DBus
+    KF6::GuiAddons
+    ${kdeconnect_clipboard_WL_LINK_LIBS}
 )
 
-kdeconnect_add_plugin(kdeconnect_clipboard JSON kdeconnect_clipboard.json SOURCES ${kdeconnect_clipboard_SRCS})
-
-target_link_libraries(kdeconnect_clipboard kdeconnectcore Qt5::Gui)
+kdeconnect_add_kcm(kdeconnect_clipboard_config SOURCES clipboard_config.cpp)
+ki18n_wrap_ui(kdeconnect_clipboard_config clipboard_config.ui)
+target_link_libraries(kdeconnect_clipboard_config
+    kdeconnectcore
+    kdeconnectpluginkcm
+    KF6::I18n
+    KF6::KCMUtils
+)

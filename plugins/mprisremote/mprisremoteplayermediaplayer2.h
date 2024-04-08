@@ -10,7 +10,8 @@
 class MprisRemotePlayer;
 class MprisRemotePlugin;
 
-class MprisRemotePlayerMediaPlayer2 : public QDBusAbstractAdaptor {
+class MprisRemotePlayerMediaPlayer2 : public QDBusAbstractAdaptor
+{
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.mpris.MediaPlayer2")
 
@@ -24,7 +25,6 @@ class MprisRemotePlayerMediaPlayer2 : public QDBusAbstractAdaptor {
 
 public:
     explicit MprisRemotePlayerMediaPlayer2(MprisRemotePlayer *parent, const MprisRemotePlugin *plugin);
-    ~MprisRemotePlayerMediaPlayer2();
 
 public Q_SLOTS:
     void Raise();

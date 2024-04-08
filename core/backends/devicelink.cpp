@@ -5,25 +5,16 @@
  */
 
 #include "devicelink.h"
-#include "kdeconnectconfig.h"
+
 #include "linkprovider.h"
 
-DeviceLink::DeviceLink(const QString& deviceId, LinkProvider* parent)
+DeviceLink::DeviceLink(const QString &deviceId, LinkProvider *parent)
     : QObject(parent)
-    , m_deviceId(deviceId)
-    , m_linkProvider(parent)
-    , m_pairStatus(NotPaired)
 {
-    Q_ASSERT(!deviceId.isEmpty());
-
-    setProperty("deviceId", deviceId);
+    connect(this, &QObject::destroyed, [this, deviceId, parent]() {
+        parent->onLinkDestroyed(deviceId, this);
+    });
+    this->priorityFromProvider = parent->priority();
 }
 
-void DeviceLink::setPairStatus(DeviceLink::PairStatus status)
-{
-    if (m_pairStatus != status) {
-        m_pairStatus = status;
-        Q_EMIT pairStatusChanged(status);
-    }
-}
-
+#include "moc_devicelink.cpp"

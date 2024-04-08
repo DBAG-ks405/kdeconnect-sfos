@@ -4,12 +4,11 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.12
-import QtQuick.Layouts 1.12
-import QtQuick.Controls 2.12
-import QtGraphicalEffects 1.12
-import org.kde.kirigami 2.13 as Kirigami
-import QtMultimedia 5.12
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+import org.kde.kirigami as Kirigami
+import QtMultimedia
 
 Item {
     id: root
@@ -21,8 +20,8 @@ Item {
     readonly property int elementWidth: 100
     readonly property int elementHeight: 100
 
-    width: thumbnailElement.visible ? thumbnailElement.width : elementWidth
-    height: thumbnailElement.visible ? thumbnailElement.height : elementHeight
+    width: thumbnailElement.width
+    height: thumbnailElement.height
 
     Component {
         id: attachmentViewer
@@ -34,29 +33,15 @@ Item {
         }
     }
 
-    Image {
+    Kirigami.ShadowedImage {
         id: thumbnailElement
         visible: mimeType.match("image") || mimeType.match("video")
         source: visible ? "image://thumbnailsProvider/" + root.uniqueIdentifier : ""
 
-        property bool rounded: true
-        property bool adapt: true
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
+        radius: 6
 
-        layer.enabled: rounded
-        layer.effect: OpacityMask {
-            maskSource: Item {
-                width: thumbnailElement.width
-                height: thumbnailElement.height
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: thumbnailElement.adapt ? thumbnailElement.width : Math.min(thumbnailElement.width, thumbnailElement.height)
-                    height: thumbnailElement.adapt ? thumbnailElement.height : width
-                    radius: messageBox.radius
-                }
-            }
-        }
+        width: visible ? sourceSize.width : elementWidth
+        height: visible ? sourceSize.height : elementHeight
 
         MouseArea {
             anchors.fill: parent
@@ -72,8 +57,7 @@ Item {
         Button {
             icon.name: "media-playback-start"
             visible: root.mimeType.match("video")
-            anchors.horizontalCenter: thumbnailElement.horizontalCenter
-            anchors.verticalCenter: thumbnailElement.verticalCenter
+            anchors.centerIn: parent
             onClicked: {
                 if (root.sourcePath == "") {
                     conversationModel.requestAttachmentPath(root.partID, root.uniqueIdentifier)
@@ -91,22 +75,21 @@ Item {
         radius: messageBox.radius
         color: "lightgrey"
 
-        Audio {
+        MediaPlayer {
             id: audioPlayer
             source: root.sourcePath
 
-            onStopped: {
-                audioPlayButton.icon.name = "media-playback-start"
-            }
-
-            onPlaying: {
-                audioPlayButton.icon.name = "media-playback-stop"
+            onPlaybackStateChanged: {
+                if (playbackState === MediaPlayer.PlayingState) {
+                    audioPlayButton.icon.name = "media-playback-stop"
+                } else {
+                    audioPlayButton.icon.name = "media-playback-start"
+                }
             }
         }
 
         ColumnLayout {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.centerIn: parent
             spacing: Kirigami.Units.largeSpacing
 
             Button {
@@ -116,7 +99,7 @@ Item {
 
                 onClicked: {
                     if (root.sourcePath != "") {
-                        if (icon.name == "media-playback-start") {
+                        if (icon.name === "media-playback-start") {
                             audioPlayer.play()
                         } else {
                             audioPlayer.stop()
@@ -135,9 +118,9 @@ Item {
 
     Connections {
         target: conversationModel
-        onFilePathReceived: {
-            if (root.uniqueIdentifier == fileName && root.sourcePath == "") {
-                root.sourcePath = "file:" + filePath
+        function onFilePathReceived(filePath, fileName) {
+            if (root.uniqueIdentifier === fileName && root.sourcePath == "") {
+                root.sourcePath = "file://" + filePath
 
                 if (root.mimeType.match("audio")) {
                     audioPlayer.source = root.sourcePath

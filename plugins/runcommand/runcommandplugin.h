@@ -4,36 +4,27 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef RUNCOMMANDPLUGIN_H
-#define RUNCOMMANDPLUGIN_H
+#pragma once
 
 #include <QObject>
 
-#include <core/kdeconnectplugin.h>
 #include <QFile>
 #include <QFileSystemWatcher>
 #include <QMap>
 #include <QPair>
 #include <QString>
+#include <core/kdeconnectplugin.h>
 
-class Q_DECL_EXPORT RunCommandPlugin
-    : public KdeConnectPlugin
+class RunCommandPlugin : public KdeConnectPlugin
 {
     Q_OBJECT
 
 public:
-    explicit RunCommandPlugin(QObject* parent, const QVariantList& args);
-    ~RunCommandPlugin() override;
+    explicit RunCommandPlugin(QObject *parent, const QVariantList &args);
 
-    bool receivePacket(const NetworkPacket& np) override;
+    void receivePacket(const NetworkPacket &np) override;
     void connected() override;
-
-private Q_SLOTS:
-    void configChanged();
 
 private:
     void sendConfig();
-
 };
-
-#endif

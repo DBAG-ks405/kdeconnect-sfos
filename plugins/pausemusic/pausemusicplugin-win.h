@@ -5,36 +5,47 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef PAUSEMUSICPLUGINWIN_H
-#define PAUSEMUSICPLUGINWIN_H
+#pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QString>
 
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Media.Control.h>
+
 #include <core/kdeconnectplugin.h>
 
-#include <mmdeviceapi.h>
 #include <endpointvolume.h>
+#include <mmdeviceapi.h>
 
-class PauseMusicPlugin
-    : public KdeConnectPlugin
+using namespace winrt;
+using namespace Windows::Media::Control;
+using namespace Windows::ApplicationModel;
+
+class PauseMusicPlugin : public KdeConnectPlugin
 {
     Q_OBJECT
 
 public:
-    explicit PauseMusicPlugin(QObject* parent, const QVariantList& args);
+    explicit PauseMusicPlugin(QObject *parent, const QVariantList &args);
     ~PauseMusicPlugin();
 
-    bool receivePacket(const NetworkPacket& np) override;
-    void connected() override { }
+    void receivePacket(const NetworkPacket &np) override;
 
 private:
+    void updatePlayersList();
+    bool updateSinksList();
+
+    bool valid;
     IMMDeviceEnumerator *deviceEnumerator;
-    IMMDevice *defaultDevice;
-    GUID g_guidMyContext;
-    IAudioEndpointVolume *endpointVolume;
+    QHash<QString, IAudioEndpointVolume *> sinksList;
 
+    GlobalSystemMediaTransportControlsSessionManager sessionManager;
+    QHash<QString, GlobalSystemMediaTransportControlsSession> playersList;
+
+    QSet<QString> pausedSources;
+    QSet<QString> mutedSinks;
 };
-
-#endif // PAUSEMUSICPLUGINWIN_H

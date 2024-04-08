@@ -4,19 +4,24 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.1
-import QtQuick.Layouts 1.1
-import org.kde.plasma.core 2.0 as PlasmaCore
-import org.kde.plasma.components 2.0 as PlasmaComponents
-import org.kde.plasma.components 3.0 as PlasmaComponents3
-import org.kde.kdeconnect 1.0
-import QtQuick.Dialogs 1.0
-import QtQuick.Controls 2.4
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PlasmaComponents
+import org.kde.kdeconnect
+import QtQuick.Controls
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.extras as PlasmaExtras
+import QtQuick.Dialogs
+import QtCore
 
-PlasmaComponents.ListItem
+PlasmaComponents.ItemDelegate
 {
     id: root
     readonly property QtObject device: DeviceDbusInterfaceFactory.create(model.deviceId)
+
+    hoverEnabled: false
+    down: false
 
     DropArea {
         id: fileDropArea
@@ -53,12 +58,14 @@ PlasmaComponents.ListItem
         }
     }
 
-    Column {
-        width: parent.width
+    contentItem: ColumnLayout {
+        spacing: Kirigami.Units.smallSpacing
 
         RowLayout
         {
             width: parent.width
+            spacing: Kirigami.Units.smallSpacing
+
             Battery {
                 id: battery
                 device: root.device
@@ -72,47 +79,96 @@ PlasmaComponents.ListItem
             PlasmaComponents.Label {
                 id: deviceName
                 elide: Text.ElideRight
-                text: {
-                    let statuses = [];
-
-                    if (connectivity.available) {
-                        statuses.push(connectivity.displayString);
-                    }
-
-                    if (battery.available && battery.charge > -1) {
-                        statuses.push(i18nc("Display the battery charge percentage with the label \"Battery:\" so the user knows what is being displayed", "Battery: %1", battery.displayString));
-                    }
-
-                    if (statuses.length > 0) {
-                        return i18n("%1 (%2)", display, statuses.join(", "));
-                    } else {
-                        return display;
-                    }
-                }
+                text: model.name
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
             }
 
-            PlasmaComponents3.ToolButton {
-                id: overflowMenu
-                icon.name: "application-menu"
-
+            PlasmaComponents.ToolButton {
+                VirtualMonitor {
+                    id: vd
+                    device: root.device
+                }
+                icon.name: "video-monitor"
+                text: i18n("Virtual Display")
+                visible: vd.available
                 onClicked: {
-                    menu.open(overflowMenu, overflowMenu.height)
+                    if (!vd.plugin.requestVirtualMonitor()) {
+                        console.warn("Failed to create the virtual monitor")
+                    }
+                }
+            }
+            RowLayout
+            {
+                id: connectionInformation
+                visible: connectivity.available
+                spacing: Kirigami.Units.smallSpacing
+
+                // TODO: In the future, when the Connectivity Report plugin supports more than one
+                // subscription, add more signal strength icons to represent all the available
+                // connections.
+
+                Kirigami.Icon {
+                    id: celluarConnectionStrengthIcon
+                    source: connectivity.iconName
+                    Layout.preferredHeight: connectivityText.height
+                    Layout.preferredWidth: Layout.preferredHeight
+                    Layout.alignment: Qt.AlignCenter
+                    visible: valid
                 }
 
-                PlasmaComponents.ContextMenu {
+                PlasmaComponents.Label {
+                    // Fallback plain-text label. Only show this if the icon doesn't work.
+                    id: connectivityText
+                    text: connectivity.displayString
+                    textFormat: Text.PlainText
+                    visible: !celluarConnectionStrengthIcon.visible
+                }
+            }
+
+            RowLayout
+            {
+                id: batteryInformation
+                visible: (battery.available && battery.charge > -1)
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    id: batteryIcon
+                    source: battery.iconName
+                    // Make the icon the same size as the text so that it doesn't dominate
+                    Layout.preferredHeight: batteryPercent.height
+                    Layout.preferredWidth: Layout.preferredHeight
+                    Layout.alignment: Qt.AlignCenter
+                }
+
+                PlasmaComponents.Label {
+                    id: batteryPercent
+                    text: i18nc("Battery charge percentage", "%1%", battery.charge)
+                    textFormat: Text.PlainText
+                }
+            }
+
+            PlasmaComponents.ToolButton {
+                id: overflowMenu
+                icon.name: "application-menu"
+                checked: menu.status === PlasmaExtras.Menu.Open
+
+                onPressed: menu.openRelative()
+
+                PlasmaExtras.Menu {
                     id: menu
+                    visualParent: overflowMenu
+                    placement: PlasmaExtras.Menu.BottomPosedLeftAlignedPopup
 
                     //Share
-                    PlasmaComponents.MenuItem
+                    PlasmaExtras.MenuItem
                     {
-                        FileDialog {
+                        property FileDialog data: FileDialog {
                             id: fileDialog
                             title: i18n("Please choose a file")
-                            folder: shortcuts.home
-                            selectMultiple: true
-                            onAccepted: fileDialog.fileUrls.forEach(url => share.plugin.shareUrl(url))
+                            currentFolder: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+                            fileMode: FileDialog.OpenFiles
+                            onAccepted: fileDialog.selectedFiles.forEach(url => share.plugin.shareUrl(url))
                         }
 
                         id: shareFile
@@ -122,10 +178,29 @@ PlasmaComponents.ListItem
                         onClicked: fileDialog.open()
                     }
 
-                    //Find my phone
-                    PlasmaComponents.MenuItem
+                    //Clipboard
+                    PlasmaExtras.MenuItem
                     {
-                        FindMyPhone {
+                        property Clipboard data: Clipboard {
+                            id: clipboard
+                            device: root.device
+                        }
+
+                        id: sendclipboard
+                        icon: "klipper"
+                        visible: clipboard.available && clipboard.clipboard.isAutoShareDisabled
+                        text: i18n("Send Clipboard")
+
+                        onClicked: {
+                            clipboard.sendClipboard()
+                        }
+                    }
+
+
+                    //Find my phone
+                    PlasmaExtras.MenuItem
+                    {
+                        property FindMyPhone data: FindMyPhone {
                             id: findmyphone
                             device: root.device
                         }
@@ -141,9 +216,9 @@ PlasmaComponents.ListItem
                     }
 
                     //SFTP
-                    PlasmaComponents.MenuItem
+                    PlasmaExtras.MenuItem
                     {
-                        Sftp {
+                        property Sftp data: Sftp {
                             id: sftp
                             device: root.device
                         }
@@ -159,9 +234,9 @@ PlasmaComponents.ListItem
                     }
 
                     //SMS
-                    PlasmaComponents.MenuItem
+                    PlasmaExtras.MenuItem
                     {
-                        SMS {
+                        property SMS data: SMS {
                             id: sms
                             device: root.device
                         }
@@ -179,11 +254,11 @@ PlasmaComponents.ListItem
         }
 
         //RemoteKeyboard
-        PlasmaComponents.ListItem {
+        PlasmaComponents.ItemDelegate {
             visible: remoteKeyboard.remoteState
-            width: parent.width
+            Layout.fillWidth: true
 
-            RowLayout {
+            contentItem: RowLayout {
                 width: parent.width
                 spacing: 5
 
@@ -201,19 +276,26 @@ PlasmaComponents.ListItem
         }
 
         //Notifications
-        PlasmaComponents.ListItem {
+        PlasmaComponents.ItemDelegate {
             visible: notificationsModel.count>0
             enabled: true
-            PlasmaComponents.Label {
-                text: i18n("Notifications:")
-            }
-            PlasmaComponents.ToolButton {
-                enabled: true
-                visible: notificationsModel.isAnyDimissable;
-                anchors.right: parent.right
-                iconSource: "edit-clear-history"
-                tooltip: i18n("Dismiss all notifications")
-                onClicked: notificationsModel.dismissAll();
+            Layout.fillWidth: true
+
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents.Label {
+                    text: i18n("Notifications:")
+                }
+
+                PlasmaComponents.ToolButton {
+                    enabled: true
+                    visible: notificationsModel.isAnyDimissable;
+                    Layout.alignment: Qt.AlignRight
+                    icon.name: "edit-clear-history"
+                    ToolTip.text: i18n("Dismiss all notifications")
+                    onClicked: notificationsModel.dismissAll();
+                }
             }
         }
         Repeater {
@@ -222,43 +304,107 @@ PlasmaComponents.ListItem
                 id: notificationsModel
                 deviceId: root.device.id()
             }
-            delegate: PlasmaComponents.ListItem {
+            delegate: PlasmaComponents.ItemDelegate {
                 id: listitem
                 enabled: true
                 onClicked: checked = !checked
+                Layout.fillWidth: true
 
-                PlasmaCore.IconItem {
-                    id: notificationIcon
-                    source: appIcon
-                    width: (valid && appIcon.length) ? dismissButton.width : 0
-                    height: width
-                    anchors.left: parent.left
-                }
-                PlasmaComponents.Label {
-                    text: appName + ": " + (title.length>0 ? (appName==title?notitext:title+": "+notitext) : display)
-                    anchors.right: replyButton.left
-                    anchors.left: notificationIcon.right
-                    elide: listitem.checked ? Text.ElideNone : Text.ElideRight
-                    maximumLineCount: listitem.checked ? 0 : 1
-                    wrapMode: Text.WordWrap
-                }
-                PlasmaComponents.ToolButton {
-                    id: replyButton
-                    visible: repliable
-                    enabled: repliable
-                    anchors.right: dismissButton.left
-                    iconSource: "mail-reply-sender"
-                    tooltip: i18n("Reply")
-                    onClicked: dbusInterface.reply();
-                }
-                PlasmaComponents.ToolButton {
-                    id: dismissButton
-                    visible: notificationsModel.isAnyDimissable;
-                    enabled: dismissable
-                    anchors.right: parent.right
-                    iconSource: "window-close"
-                    tooltip: i18n("Dismiss")
-                    onClicked: dbusInterface.dismiss();
+                property bool replying: false
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Kirigami.Icon {
+                            id: notificationIcon
+                            source: appIcon
+                            width: (valid && appIcon.length) ? dismissButton.width : 0
+                            height: width
+                            Layout.alignment: Qt.AlignLeft
+                        }
+
+                        PlasmaComponents.Label {
+                            id: notificationLabel
+                            text: appName + ": " + (title.length>0 ? (appName==title?notitext:title+": "+notitext) : model.name)
+                            elide: listitem.checked ? Text.ElideNone : Text.ElideRight
+                            maximumLineCount: listitem.checked ? 0 : 1
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        PlasmaComponents.ToolButton {
+                            id: replyButton
+                            visible: repliable
+                            enabled: repliable && !replying
+                            icon.name: "mail-reply-sender"
+                            ToolTip.text: i18n("Reply")
+                            onClicked: { replying = true; replyTextField.forceActiveFocus(); }
+                        }
+
+                        PlasmaComponents.ToolButton {
+                            id: dismissButton
+                            visible: notificationsModel.isAnyDimissable;
+                            enabled: dismissable
+                            Layout.alignment: Qt.AlignRight
+                            icon.name: "window-close"
+                            ToolTip.text: i18n("Dismiss")
+                            onClicked: dbusInterface.dismiss();
+                        }
+                    }
+
+                    RowLayout {
+                        visible: replying
+                        width: notificationLabel.width + replyButton.width + dismissButton.width + Kirigami.Units.smallSpacing * 2
+                        spacing: Kirigami.Units.smallSpacing
+
+                        PlasmaComponents.Button {
+                            Layout.alignment: Qt.AlignBottom
+                            id: replyCancelButton
+                            text: i18n("Cancel")
+                            display: PlasmaComponents.AbstractButton.IconOnly
+                            PlasmaComponents.ToolTip {
+                                text: parent.text
+                            }
+                            icon.name: "dialog-cancel"
+                            onClicked: {
+                                replyTextField.text = "";
+                                replying = false;
+                            }
+                        }
+
+                        PlasmaComponents.TextArea {
+                            id: replyTextField
+                            placeholderText: i18nc("@info:placeholder", "Reply to %1…", appName)
+                            wrapMode: TextEdit.Wrap
+                            Layout.fillWidth: true
+                            Keys.onPressed: {
+                                if ((event.key == Qt.Key_Return || event.key == Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
+                                    replySendButton.clicked();
+                                    event.accepted = true;
+                                }
+                                if (event.key == Qt.Key_Escape) {
+                                    replyCancelButton.clicked();
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+
+                        PlasmaComponents.Button {
+                            Layout.alignment: Qt.AlignBottom
+                            id: replySendButton
+                            text: i18n("Send")
+                            icon.name: "document-send"
+                            enabled: replyTextField.text
+                            onClicked: {
+                                dbusInterface.sendReply(replyTextField.text);
+                                replyTextField.text = "";
+                                replying = false;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -272,6 +418,7 @@ PlasmaComponents.ListItem
         RowLayout {
             visible: rc.available
             width: parent.width
+            spacing: Kirigami.Units.smallSpacing
 
             PlasmaComponents.Label {
                 text: i18n("Run command")
@@ -281,8 +428,8 @@ PlasmaComponents.ListItem
             PlasmaComponents.Button
             {
                 id: addCommandButton
-                iconSource: "list-add"
-                tooltip: i18n("Add command")
+                icon.name: "list-add"
+                ToolTip.text: i18n("Add command")
                 onClicked: rc.plugin.editCommands()
                 visible: rc.plugin && rc.plugin.canAddCommand
             }
@@ -294,11 +441,12 @@ PlasmaComponents.ListItem
                 id: commandsModel
                 deviceId: rc.device.id()
             }
-            delegate: PlasmaComponents.ListItem {
+            delegate: PlasmaComponents.ItemDelegate {
                 enabled: true
                 onClicked: rc.plugin.triggerCommand(key)
+                Layout.fillWidth: true
 
-                PlasmaComponents.Label {
+                contentItem: PlasmaComponents.Label {
                     text: name + "\n" + command
                 }
             }

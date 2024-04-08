@@ -7,24 +7,17 @@
 #ifndef TESTDAEMON_H
 #define TESTDAEMON_H
 
-#include <core/daemon.h>
 #include <core/backends/pairinghandler.h>
+#include <core/daemon.h>
 
-#include <QCoreApplication>
 #include <KJobTrackerInterface>
-
-#ifdef HAVE_KIO
-#include <KIO/AccessManager>
-#else
-#include <QNetworkAccessManager>
-#endif
+#include <QCoreApplication>
 
 class TestDaemon : public Daemon
 {
 public:
-    TestDaemon(QObject* parent = nullptr)
+    TestDaemon(QObject *parent = nullptr)
         : Daemon(parent, true)
-        , m_nam(nullptr)
         , m_jobTrackerInterface(nullptr)
     {
         // Necessary to force the event loop to run because the test harness seems to behave differently
@@ -32,29 +25,19 @@ public:
         QCoreApplication::processEvents();
     }
 
-    void addDevice(Device* device) {
+    void addDevice(Device *device)
+    {
         Daemon::addDevice(device);
     }
 
-    void reportError(const QString & title, const QString & description) override
+    void reportError(const QString &title, const QString &description) override
     {
         qWarning() << "error:" << title << description;
     }
 
-    void askPairingConfirmation(Device * d) override {
-        d->acceptPairing();
-    }
-
-    QNetworkAccessManager* networkAccessManager() override
+    void askPairingConfirmation(Device *d) override
     {
-        if (!m_nam) {
-#ifdef HAVE_KIO
-            m_nam = new KIO::AccessManager(this);
-#else
-            m_nam = new QNetworkAccessManager(this);
-#endif
-        }
-        return m_nam;
+        d->acceptPairing();
     }
 
     Q_SCRIPTABLE virtual void sendSimpleNotification(const QString &eventId, const QString &title, const QString &text, const QString &iconName) override
@@ -62,11 +45,12 @@ public:
         qDebug() << eventId << title << text << iconName;
     }
 
-    void quit() override {
+    void quit() override
+    {
         qDebug() << "quit was called";
     }
 
-    KJobTrackerInterface* jobTracker() override
+    KJobTrackerInterface *jobTracker() override
     {
         if (!m_jobTrackerInterface) {
             m_jobTrackerInterface = new KJobTrackerInterface();
@@ -75,8 +59,7 @@ public:
     }
 
 private:
-    QNetworkAccessManager* m_nam;
-     KJobTrackerInterface* m_jobTrackerInterface;
+    KJobTrackerInterface *m_jobTrackerInterface;
 };
 
 #endif

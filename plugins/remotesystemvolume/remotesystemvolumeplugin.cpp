@@ -9,36 +9,25 @@
 #include <KLocalizedString>
 #include <KPluginFactory>
 
-#include <QDebug>
 #include <QDBusConnection>
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 
-#include <core/device.h>
 #include <core/daemon.h>
+#include <core/device.h>
 
 #include "plugin_remotesystemvolume_debug.h"
 
 K_PLUGIN_CLASS_WITH_JSON(RemoteSystemVolumePlugin, "kdeconnect_remotesystemvolume.json")
 
-RemoteSystemVolumePlugin::RemoteSystemVolumePlugin(QObject* parent, const QVariantList& args)
-    : KdeConnectPlugin(parent, args)
+void RemoteSystemVolumePlugin::receivePacket(const NetworkPacket &np)
 {
-}
-
-RemoteSystemVolumePlugin::~RemoteSystemVolumePlugin()
-{
-}
-
-bool RemoteSystemVolumePlugin::receivePacket(const NetworkPacket& np)
-{
-
     if (np.has(QStringLiteral("sinkList"))) {
         QJsonDocument sinkList = QJsonDocument::fromVariant(np.body().value(QStringLiteral("sinkList")));
         m_sinks = sinkList.toJson();
         Q_EMIT sinksChanged();
     } else {
-
         QString name = np.get<QString>(QStringLiteral("name"));
 
         if (np.has(QStringLiteral("volume"))) {
@@ -49,11 +38,9 @@ bool RemoteSystemVolumePlugin::receivePacket(const NetworkPacket& np)
             Q_EMIT mutedChanged(name, np.get<int>(QStringLiteral("muted")));
         }
     }
-
-    return true;
 }
 
-void RemoteSystemVolumePlugin::sendVolume(const QString& name, int volume)
+void RemoteSystemVolumePlugin::sendVolume(const QString &name, int volume)
 {
     NetworkPacket np(PACKET_TYPE_SYSTEMVOLUME_REQUEST);
     np.set<QString>(QStringLiteral("name"), name);
@@ -61,7 +48,7 @@ void RemoteSystemVolumePlugin::sendVolume(const QString& name, int volume)
     sendPacket(np);
 }
 
-void RemoteSystemVolumePlugin::sendMuted(const QString& name, bool muted)
+void RemoteSystemVolumePlugin::sendMuted(const QString &name, bool muted)
 {
     NetworkPacket np(PACKET_TYPE_SYSTEMVOLUME_REQUEST);
     np.set<QString>(QStringLiteral("name"), name);
@@ -83,8 +70,8 @@ QByteArray RemoteSystemVolumePlugin::sinks()
 
 QString RemoteSystemVolumePlugin::dbusPath() const
 {
-    return QStringLiteral("/modules/kdeconnect/devices/") + device()->id() + QStringLiteral("/remotesystemvolume");
+    return QLatin1String("/modules/kdeconnect/devices/%1/remotesystemvolume").arg(device()->id());
 }
 
+#include "moc_remotesystemvolumeplugin.cpp"
 #include "remotesystemvolumeplugin.moc"
-

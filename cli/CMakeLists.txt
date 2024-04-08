@@ -7,9 +7,10 @@ target_link_libraries(kdeconnect-cli
     kdeconnectinterfaces
     kdeconnectcore
     kdeconnectversion
-    KF5::CoreAddons
-    KF5::I18n
+    KF6::CoreAddons
+    KF6::I18n
 )
 
-install(TARGETS kdeconnect-cli ${INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES kdeconnect.zsh RENAME _kdeconnect DESTINATION ${ZSH_AUTOCOMPLETE_DIR})
+install(TARGETS kdeconnect-cli ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+
+install(FILES kdeconnect.zsh RENAME _kdeconnect DESTINATION ${KDE_INSTALL_ZSHAUTOCOMPLETEDIR})

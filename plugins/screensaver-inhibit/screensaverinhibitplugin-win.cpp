@@ -8,11 +8,10 @@
 
 #include <KPluginFactory>
 #include <Windows.h>
-#include "kdeconnect_screensaverinhibit_debug.h"
 
 K_PLUGIN_CLASS_WITH_JSON(ScreensaverInhibitPlugin, "kdeconnect_screensaver_inhibit.json")
 
-ScreensaverInhibitPlugin::ScreensaverInhibitPlugin(QObject* parent, const QVariantList& args)
+ScreensaverInhibitPlugin::ScreensaverInhibitPlugin(QObject *parent, const QVariantList &args)
     : KdeConnectPlugin(parent, args)
 {
     SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED);
@@ -23,11 +22,5 @@ ScreensaverInhibitPlugin::~ScreensaverInhibitPlugin()
     SetThreadExecutionState(ES_CONTINUOUS);
 }
 
-
-bool ScreensaverInhibitPlugin::receivePacket(const NetworkPacket& np)
-{
-    Q_UNUSED(np);
-    return false;
-}
-
+#include "moc_screensaverinhibitplugin-win.cpp"
 #include "screensaverinhibitplugin-win.moc"

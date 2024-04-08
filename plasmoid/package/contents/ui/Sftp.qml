@@ -4,10 +4,9 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.1
-import org.kde.plasma.core 2.0 as PlasmaCore
-import org.kde.plasma.components 2.0 as PlasmaComponents
-import org.kde.kdeconnect 1.0
+import QtQuick
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kdeconnect
 
 QtObject {
 

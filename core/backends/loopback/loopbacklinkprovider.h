@@ -11,25 +11,31 @@
 #include "loopbackdevicelink.h"
 #include <QPointer>
 
-class LoopbackLinkProvider
-    : public LinkProvider
+class LoopbackLinkProvider : public LinkProvider
 {
     Q_OBJECT
 public:
     LoopbackLinkProvider();
     ~LoopbackLinkProvider() override;
 
-    QString name() override { return QStringLiteral("LoopbackLinkProvider"); }
-    int priority() override { return PRIORITY_LOW; }
+    QString name() override
+    {
+        return QStringLiteral("LoopbackLinkProvider");
+    }
+    int priority() override
+    {
+        return 0;
+    }
 
     void onStart() override;
     void onStop() override;
     void onNetworkChange() override;
+    void onLinkDestroyed(const QString &, DeviceLink *) override
+    {
+    }
 
 private:
     QPointer<LoopbackDeviceLink> loopbackDeviceLink;
-    NetworkPacket identityPacket;
-    
 };
 
 #endif

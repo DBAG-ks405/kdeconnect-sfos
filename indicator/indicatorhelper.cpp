@@ -9,30 +9,31 @@
 #include <QApplication>
 #include <QIcon>
 
-IndicatorHelper::IndicatorHelper() {}
-IndicatorHelper::~IndicatorHelper() {}
-
-void IndicatorHelper::preInit() {}
-
-void IndicatorHelper::postInit() {}
-
-void IndicatorHelper::iconPathHook() {}
-
-int IndicatorHelper::daemonHook(QProcess &kdeconnectd)
+IndicatorHelper::IndicatorHelper()
 {
-    Q_UNUSED(kdeconnectd);
+}
+IndicatorHelper::~IndicatorHelper()
+{
+}
 
+void IndicatorHelper::preInit()
+{
+}
+
+void IndicatorHelper::postInit()
+{
+}
+
+void IndicatorHelper::iconPathHook()
+{
+}
+
+int IndicatorHelper::daemonHook(QProcess & /*kdeconnectd*/)
+{
     return 0;
 }
 
-#ifdef QSYSTRAY
-void IndicatorHelper::systrayIconHook(QSystemTrayIcon &systray)
-{
-    systray.setIcon(QIcon::fromTheme(QStringLiteral("kdeconnectindicatordark")));
-}
-#else
 void IndicatorHelper::systrayIconHook(KStatusNotifierItem &systray)
 {
     systray.setIconByName(QStringLiteral("kdeconnectindicatordark"));
 }
-#endif

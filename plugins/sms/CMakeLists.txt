@@ -1,30 +1,23 @@
-set(debug_file_SRCS)
-ecm_qt_declare_logging_category(
-    debug_file_SRCS HEADER plugin_sms_debug.h
-    IDENTIFIER KDECONNECT_PLUGIN_SMS CATEGORY_NAME kdeconnect.plugin.sms
-    DEFAULT_SEVERITY Warning
-    EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (plugin sms)")
+kdeconnect_add_plugin(kdeconnect_sms SOURCES ${kdeconnect_sms_SRCS})
 
-ecm_qt_declare_logging_category(
-    debug_file_SRCS HEADER kdeconnect_conversations_debug.h
+target_sources(kdeconnect_sms PRIVATE
+    smsplugin.cpp
+    conversationsdbusinterface.cpp
+    requestconversationworker.cpp
+)
+ecm_qt_declare_logging_category(kdeconnect_sms
+    HEADER kdeconnect_conversations_debug.h
     IDENTIFIER KDECONNECT_CONVERSATIONS CATEGORY_NAME kdeconnect.conversations
     DEFAULT_SEVERITY Warning
     EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (conversations)")
 
-set(kdeconnect_sms_SRCS
-    smsplugin.cpp
-    conversationsdbusinterface.cpp
-    requestconversationworker.cpp
-    ${debug_file_SRCS}
-)
-
-kdeconnect_add_plugin(kdeconnect_sms JSON kdeconnect_sms.json SOURCES ${kdeconnect_sms_SRCS})
+find_package(Qt6 REQUIRED COMPONENTS Core5Compat)
 
 target_link_libraries(kdeconnect_sms
     kdeconnectcore
     kdeconnectinterfaces
-    Qt5::DBus
-    KF5::I18n
-    KF5::Notifications
-    Qt5::Widgets
+    Qt::DBus
+    KF6::I18n
+    KF6::Notifications
+    Qt::Widgets
 )

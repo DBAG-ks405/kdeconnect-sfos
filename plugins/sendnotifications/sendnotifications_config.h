@@ -4,37 +4,25 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef SENDNOTIFICATIONS_CONFIG_H
-#define SENDNOTIFICATIONS_CONFIG_H
+#pragma once
 
 #include "kcmplugin/kdeconnectpluginkcm.h"
-
-namespace Ui {
-    class SendNotificationsConfigUi;
-}
+#include "ui_sendnotifications_config.h"
 
 class NotifyingApplicationModel;
 
-class SendNotificationsConfig
-    : public KdeConnectPluginKcm
+class SendNotificationsConfig : public KdeConnectPluginKcm
 {
     Q_OBJECT
 public:
-    SendNotificationsConfig(QWidget* parent, const QVariantList&);
-    ~SendNotificationsConfig() override;
+    SendNotificationsConfig(QObject *parent, const KPluginMetaData &data, const QVariantList &);
 
-public Q_SLOTS:
     void save() override;
     void load() override;
     void defaults() override;
 
-private Q_SLOTS:
-    void loadApplications();
-
 private:
-    Ui::SendNotificationsConfigUi* m_ui;
-    NotifyingApplicationModel* appModel;
-
+    void loadApplications();
+    Ui::SendNotificationsConfigUi m_ui;
+    NotifyingApplicationModel *appModel;
 };
-
-#endif

@@ -7,50 +7,43 @@
 #include "findthisdevice_config.h"
 #include "findthisdeviceplugin.h"
 
-#include "ui_findthisdevice_config.h"
 // KF
 #include <KLocalizedString>
 #include <KPluginFactory>
 // Qt
-#include <QStandardPaths>
 #include <QMediaPlayer>
+#include <QStandardPaths>
 
+#if QT_VERSION_MAJOR == 6
+#include <QAudioOutput>
+#endif
 
-K_PLUGIN_FACTORY(FindThisDeviceConfigFactory, registerPlugin<FindThisDeviceConfig>();)
+K_PLUGIN_CLASS(FindThisDeviceConfig)
 
-
-FindThisDeviceConfig::FindThisDeviceConfig(QWidget* parent, const QVariantList& args)
-    : KdeConnectPluginKcm(parent, args, QStringLiteral("kdeconnect_findthisdevice_config"))
-    , m_ui(new Ui::FindThisDeviceConfigUi())
+FindThisDeviceConfig::FindThisDeviceConfig(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
+    : KdeConnectPluginKcm(parent, data, args)
 {
-    m_ui->setupUi(this);
+    m_ui.setupUi(widget());
 
-    const QStringList soundDirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation,
-                                                            QStringLiteral("sounds"),
-                                                            QStandardPaths::LocateDirectory);
+    const QStringList soundDirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("sounds"), QStandardPaths::LocateDirectory);
     if (!soundDirs.isEmpty()) {
-        m_ui->soundFileRequester->setStartDir(QUrl::fromLocalFile(soundDirs.last()));
+        m_ui.soundFileRequester->setStartDir(QUrl::fromLocalFile(soundDirs.last()));
     }
 
-    connect(m_ui->playSoundButton, &QToolButton::clicked,
-            this, &FindThisDeviceConfig::playSound);
-    connect(m_ui->soundFileRequester, &KUrlRequester::textChanged,
-            this, &FindThisDeviceConfig::markAsChanged);
+    connect(m_ui.playSoundButton, &QToolButton::clicked, this, [this]() {
+        if (const QUrl soundUrl = m_ui.soundFileRequester->url(); soundUrl.isValid()) {
+            playSound(soundUrl);
+        }
+    });
+    connect(m_ui.soundFileRequester, &KUrlRequester::textChanged, this, &FindThisDeviceConfig::markAsChanged);
 }
-
-FindThisDeviceConfig::~FindThisDeviceConfig()
-{
-    delete m_ui;
-}
-
 
 void FindThisDeviceConfig::defaults()
 {
     KCModule::defaults();
 
-    m_ui->soundFileRequester->setText(defaultSound());
-
-    Q_EMIT changed(true);
+    m_ui.soundFileRequester->setText(defaultSound());
+    markAsChanged();
 }
 
 void FindThisDeviceConfig::load()
@@ -58,33 +51,34 @@ void FindThisDeviceConfig::load()
     KCModule::load();
 
     const QString ringTone = config()->getString(QStringLiteral("ringtone"), defaultSound());
-    m_ui->soundFileRequester->setText(ringTone);
-
-    Q_EMIT changed(false);
+    m_ui.soundFileRequester->setText(ringTone);
 }
 
 void FindThisDeviceConfig::save()
 {
-    config()->set(QStringLiteral("ringtone"), m_ui->soundFileRequester->text());
+    config()->set(QStringLiteral("ringtone"), m_ui.soundFileRequester->text());
 
     KCModule::save();
-
-    Q_EMIT changed(false);
 }
 
-void FindThisDeviceConfig::playSound()
+void FindThisDeviceConfig::playSound(const QUrl &soundUrl)
 {
-    const QString soundFile = m_ui->soundFileRequester->text();
-
-    QUrl soundURL = QUrl(soundFile);
-    QMediaPlayer* player = new QMediaPlayer;
+    QMediaPlayer *player = new QMediaPlayer;
+#if QT_VERSION_MAJOR < 6
     player->setAudioRole(QAudio::Role(QAudio::NotificationRole));
-    player->setMedia(soundURL);
+    player->setMedia(soundUrl);
     player->setVolume(100);
     player->play();
     connect(player, &QMediaPlayer::stateChanged, player, &QObject::deleteLater);
-
+#else
+    auto audioOutput = new QAudioOutput();
+    audioOutput->setVolume(100);
+    player->setSource(soundUrl);
+    player->setAudioOutput(audioOutput);
+    player->play();
+    connect(player, &QMediaPlayer::playingChanged, player, &QObject::deleteLater);
+#endif
 }
 
-
 #include "findthisdevice_config.moc"
+#include "moc_findthisdevice_config.cpp"

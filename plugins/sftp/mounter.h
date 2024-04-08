@@ -4,8 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef SFTPPLUGIN_MOUNTER_H
-#define SFTPPLUGIN_MOUNTER_H
+#pragma once
 
 #include <KJob>
 #include <KProcess>
@@ -14,25 +13,26 @@
 
 #include "sftpplugin.h"
 
-class Mounter
-    : public QObject
+class Mounter : public QObject
 {
     Q_OBJECT
 public:
-
-    explicit Mounter(SftpPlugin* sftp);
+    explicit Mounter(SftpPlugin *sftp);
     ~Mounter() override;
 
     bool wait();
-    bool isMounted() const { return m_started; }
+    bool isMounted() const
+    {
+        return m_started;
+    }
+    void onPacketReceived(const NetworkPacket &np);
 
 Q_SIGNALS:
     void mounted();
     void unmounted();
-    void failed(const QString& message);
+    void failed(const QString &message);
 
 private Q_SLOTS:
-    void onPackageReceived(const NetworkPacket& np);
     void onStarted();
     void onError(QProcess::ProcessError error);
     void onFinished(int exitCode, QProcess::ExitStatus exitStatus);
@@ -43,12 +43,9 @@ private:
     void unmount(bool finished);
 
 private:
-    SftpPlugin* m_sftp;
-    KProcess* m_proc;
+    SftpPlugin *m_sftp;
+    KProcess *m_proc;
     QTimer m_connectTimer;
     QString m_mountPoint;
     bool m_started;
 };
-
-
-#endif

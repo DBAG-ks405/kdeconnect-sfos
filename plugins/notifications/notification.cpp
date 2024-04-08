@@ -5,36 +5,37 @@
  */
 
 #include "notification.h"
-#include "plugin_notification_debug.h"
+#include "plugin_notifications_debug.h"
 
+#include <KLocalizedString>
 #include <KNotification>
-#include <QtGlobal>
+#include <KNotificationReplyAction>
+#include <QFile>
 #include <QIcon>
+#include <QJsonArray>
+#include <QPixmap>
 #include <QString>
 #include <QUrl>
-#include <QPixmap>
-#include <KLocalizedString>
-#include <QFile>
+#include <QtGlobal>
 #include <knotifications_version.h>
-#include <QJsonArray>
 
 #include <core/filetransferjob.h>
 #include <core/notificationserverinfo.h>
 
-QMap<QString, FileTransferJob*> Notification::s_downloadsInProgress;
+QMap<QString, FileTransferJob *> Notification::s_downloadsInProgress;
 
-Notification::Notification(const NetworkPacket& np, const Device* device, QObject* parent)
+Notification::Notification(const NetworkPacket &np, const Device *device, QObject *parent)
     : QObject(parent)
     , m_imagesDir()
     , m_device(device)
 {
-    //Make a own directory for each user so no one can see each others icons
+    // Make a own directory for each user so no one can see each others icons
     QString username;
-    #ifdef Q_OS_WIN
-        username = QString::fromLatin1(qgetenv("USERNAME"));
-    #else
-        username = QString::fromLatin1(qgetenv("USER"));
-    #endif
+#ifdef Q_OS_WIN
+    username = QString::fromLatin1(qgetenv("USERNAME"));
+#else
+    username = QString::fromLatin1(qgetenv("USER"));
+#endif
 
     m_imagesDir.setPath(QDir::temp().absoluteFilePath(QStringLiteral("kdeconnect_") + username));
     m_imagesDir.mkpath(m_imagesDir.absolutePath());
@@ -44,18 +45,12 @@ Notification::Notification(const NetworkPacket& np, const Device* device, QObjec
     parseNetworkPacket(np);
     createKNotification(np);
 
-    connect(m_notification, QOverload<unsigned int>::of(&KNotification::activated), this, [this] (unsigned int actionIndex) {
-        // Do nothing for our own reply action
-        if(!m_requestReplyId.isEmpty() && actionIndex == 1) {
-            return;
-        }
+#if QT_VERSION_MAJOR == 5
+    connect(m_notification, &KNotification::activated, this, [this](unsigned int actionIndex) {
         // Notification action indices start at 1
         Q_EMIT actionTriggered(m_internalId, m_actions[actionIndex - 1]);
     });
-}
-
-Notification::~Notification()
-{
+#endif
 }
 
 void Notification::dismiss()
@@ -74,17 +69,19 @@ void Notification::show()
     }
 }
 
-void Notification::update(const NetworkPacket& np)
+void Notification::update(const NetworkPacket &np)
 {
     parseNetworkPacket(np);
     createKNotification(np);
 }
 
-void Notification::createKNotification(const NetworkPacket& np)
+void Notification::createKNotification(const NetworkPacket &np)
 {
     if (!m_notification) {
         m_notification = new KNotification(QStringLiteral("notification"), KNotification::CloseOnTimeout, this);
         m_notification->setComponentName(QStringLiteral("kdeconnect"));
+        m_notification->setHint(QStringLiteral("resident"),
+                                true); // This means the notification won't be deleted automatically, but only with KNotifications 5.81
     }
 
     QString escapedTitle = m_title.toHtmlEscaped();
@@ -115,11 +112,26 @@ void Notification::createKNotification(const NetworkPacket& np)
     m_notification->setHint(QStringLiteral("x-kde-origin-name"), m_device->name());
 
     if (!m_requestReplyId.isEmpty()) {
-        m_actions.prepend(i18n("Reply"));
-        connect(m_notification, &KNotification::action1Activated, this, &Notification::reply, Qt::UniqueConnection);
+        auto replyAction = std::make_unique<KNotificationReplyAction>(i18nc("@action:button", "Reply"));
+        replyAction->setPlaceholderText(i18nc("@info:placeholder", "Reply to %1...", m_appName));
+        replyAction->setFallbackBehavior(KNotificationReplyAction::FallbackBehavior::UseRegularAction);
+        QObject::connect(replyAction.get(), &KNotificationReplyAction::replied, this, &Notification::replied);
+        QObject::connect(replyAction.get(), &KNotificationReplyAction::activated, this, &Notification::reply);
+        m_notification->setReplyAction(std::move(replyAction));
     }
 
+#if QT_VERSION_MAJOR == 6
+    m_notification->clearActions();
+    for (const QString &actionId : std::as_const(m_actions)) {
+        KNotificationAction *action = m_notification->addAction(actionId);
+
+        connect(action, &KNotificationAction::activated, this, [this, actionId] {
+            Q_EMIT actionTriggered(m_internalId, actionId);
+        });
+    }
+#else
     m_notification->setActions(m_actions);
+#endif
 
     m_hasIcon = m_hasIcon && !m_payloadHash.isEmpty();
 
@@ -131,7 +143,7 @@ void Notification::createKNotification(const NetworkPacket& np)
     }
 }
 
-void Notification::loadIcon(const NetworkPacket& np)
+void Notification::loadIcon(const NetworkPacket &np)
 {
     m_ready = false;
 
@@ -139,17 +151,17 @@ void Notification::loadIcon(const NetworkPacket& np)
         applyIcon();
         show();
     } else {
-        FileTransferJob* fileTransferJob = s_downloadsInProgress.value(m_iconPath);
+        FileTransferJob *fileTransferJob = s_downloadsInProgress.value(m_iconPath);
         if (!fileTransferJob) {
             fileTransferJob = np.createPayloadTransferJob(QUrl::fromLocalFile(m_iconPath));
             fileTransferJob->start();
             s_downloadsInProgress[m_iconPath] = fileTransferJob;
         }
 
-        connect(fileTransferJob, &FileTransferJob::result, this, [this, fileTransferJob]{
+        connect(fileTransferJob, &FileTransferJob::result, this, [this, fileTransferJob] {
             s_downloadsInProgress.remove(m_iconPath);
             if (fileTransferJob->error()) {
-                qCDebug(KDECONNECT_PLUGIN_NOTIFICATION) << "Error in FileTransferJob: " << fileTransferJob->errorString();
+                qCDebug(KDECONNECT_PLUGIN_NOTIFICATIONS) << "Error in FileTransferJob: " << fileTransferJob->errorString();
             } else {
                 applyIcon();
             }
@@ -169,7 +181,12 @@ void Notification::reply()
     Q_EMIT replyRequested();
 }
 
-void Notification::parseNetworkPacket(const NetworkPacket& np)
+void Notification::sendReply(const QString &message)
+{
+    Q_EMIT replied(message);
+}
+
+void Notification::parseNetworkPacket(const NetworkPacket &np)
 {
     m_internalId = np.get<QString>(QStringLiteral("id"));
     m_appName = np.get<QString>(QStringLiteral("appName"));
@@ -185,8 +202,9 @@ void Notification::parseNetworkPacket(const NetworkPacket& np)
     m_actions.clear();
 
     const auto actions = np.get<QJsonArray>(QStringLiteral("actions"));
-    for (const QJsonValue& value : actions) {
+    for (const QJsonValue &value : actions) {
         m_actions.append(value.toString());
     }
-
 }
+
+#include "moc_notification.cpp"

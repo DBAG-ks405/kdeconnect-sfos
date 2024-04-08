@@ -5,39 +5,32 @@
  */
 
 #include "share_config.h"
-#include "ui_share_config.h"
 
 #include <QStandardPaths>
 
-#include <KUrlRequester>
 #include <KPluginFactory>
+#include <KUrlRequester>
 
-K_PLUGIN_FACTORY(ShareConfigFactory, registerPlugin<ShareConfig>();)
+K_PLUGIN_CLASS(ShareConfig)
 
-ShareConfig::ShareConfig(QWidget* parent, const QVariantList& args)
-    : KdeConnectPluginKcm(parent, args, QStringLiteral("kdeconnect_share_config"))
-    , m_ui(new Ui::ShareConfigUi())
+ShareConfig::ShareConfig(QObject *parent, const KPluginMetaData &data, const QVariantList &args)
+    : KdeConnectPluginKcm(parent, data, args)
 {
-    m_ui->setupUi(this);
+    m_ui.setupUi(widget());
     // xgettext:no-c-format
-    m_ui->commentLabel->setTextFormat(Qt::RichText);
-    m_ui->commentLabel->setText(i18n("&percnt;1 in the path will be replaced with the specific device name."));
+    m_ui.commentLabel->setTextFormat(Qt::RichText);
+    m_ui.commentLabel->setText(i18n("&percnt;1 in the path will be replaced with the specific device name."));
 
-    connect(m_ui->kurlrequester, SIGNAL(textChanged(QString)), this, SLOT(changed()));
-}
-
-ShareConfig::~ShareConfig()
-{
-    delete m_ui;
+    connect(m_ui.kurlrequester, &KUrlRequester::textChanged, this, &ShareConfig::markAsChanged);
 }
 
 void ShareConfig::defaults()
 {
     KCModule::defaults();
 
-    m_ui->kurlrequester->setText(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    m_ui.kurlrequester->setText(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
 
-    Q_EMIT changed(true);
+    markAsChanged();
 }
 
 void ShareConfig::load()
@@ -45,18 +38,14 @@ void ShareConfig::load()
     KCModule::load();
 
     const auto standardPath = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-    m_ui->kurlrequester->setText(config()->getString(QStringLiteral("incoming_path"), standardPath));
-
-    Q_EMIT changed(false);
+    m_ui.kurlrequester->setText(config()->getString(QStringLiteral("incoming_path"), standardPath));
 }
 
 void ShareConfig::save()
 {
-    config()->set(QStringLiteral("incoming_path"), m_ui->kurlrequester->text());
-
     KCModule::save();
-
-    Q_EMIT changed(false);
+    config()->set(QStringLiteral("incoming_path"), m_ui.kurlrequester->text());
 }
 
+#include "moc_share_config.cpp"
 #include "share_config.moc"

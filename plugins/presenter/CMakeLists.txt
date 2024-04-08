@@ -1,16 +1,10 @@
-qt5_add_resources(presenter_SRCS assets.qrc)
+qt_add_resources(presenter_SRCS assets.qrc)
 
-set(debug_file_SRCS)
-ecm_qt_declare_logging_category(
-    debug_file_SRCS HEADER plugin_presenter_debug.h
-    IDENTIFIER KDECONNECT_PLUGIN_PRESENT CATEGORY_NAME kdeconnect.plugin.presenter
-    DEFAULT_SEVERITY Warning
-    EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (plugin presenter)")
+kdeconnect_add_plugin(kdeconnect_presenter SOURCES presenterplugin.cpp ${presenter_SRCS})
 
-kdeconnect_add_plugin(kdeconnect_presenter JSON kdeconnect_presenter.json SOURCES presenterplugin.cpp ${presenter_SRCS} ${debug_file_SRCS})
 target_link_libraries(kdeconnect_presenter
     kdeconnectcore
-    Qt5::DBus
-    Qt5::Quick
-    KF5::I18n
+    Qt::DBus
+    Qt::Quick
+    KF6::I18n
 )

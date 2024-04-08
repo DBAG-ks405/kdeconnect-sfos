@@ -1,28 +1,20 @@
 # SPDX-FileCopyrightText: 2015 Aleix Pol Gonzalez <aleixpol@kde.org>
 # Redistribution and use is allowed according to the terms of the BSD license.
 
+# Function to create the plugin and generate a logging category for it
+function(kdeconnect_add_plugin plugin_name)
+    kcoreaddons_add_plugin(${plugin_name} ${ARGN} INSTALL_NAMESPACE kdeconnect)
 
-if (SAILFISHOS)
-    function(kdeconnect_add_plugin plugin)
-        set(options)
-        set(oneValueArgs JSON)
-        set(multiValueArgs SOURCES)
-        cmake_parse_arguments(KC_ADD_PLUGIN "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    string(REPLACE "kdeconnect_" "" PlUGIN_WITHOUT_PREFIX "${plugin_name}") # For the file name and description, we don't want this
+    string(TOUPPER "${PlUGIN_WITHOUT_PREFIX}" PLUGIN_UPPER) # The identifier is all capy
+    ecm_qt_declare_logging_category(${plugin_name}
+        HEADER plugin_${PlUGIN_WITHOUT_PREFIX}_debug.h
+        IDENTIFIER KDECONNECT_PLUGIN_${PLUGIN_UPPER} CATEGORY_NAME kdeconnect.plugin.${PlUGIN_WITHOUT_PREFIX}
+        DEFAULT_SEVERITY Warning
+        EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (plugin ${PlUGIN_WITHOUT_PREFIX})")
+endfunction()
 
-        if(NOT KC_ADD_PLUGIN_SOURCES)
-            message(FATAL_ERROR "kdeconnect_add_plugin called without SOURCES parameter")
-        endif()
-        get_filename_component(json "${KC_ADD_PLUGIN_JSON}" REALPATH)
-
-        add_library(${plugin} STATIC ${KC_ADD_PLUGIN_SOURCES})
-        set_property(TARGET ${plugin} APPEND PROPERTY AUTOGEN_TARGET_DEPENDS ${json})
-        set_property(TARGET ${plugin} APPEND PROPERTY COMPILE_DEFINITIONS QT_STATICPLUGIN)
-    endfunction()
-else()
-    function(kdeconnect_add_plugin)
-        kcoreaddons_add_plugin(${ARGN} INSTALL_NAMESPACE kdeconnect)
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${ARGV0}_config.qml")
-            install(FILES "${ARGV0}_config.qml" DESTINATION ${DATA_INSTALL_DIR}/kdeconnect)
-        endif()
-    endfunction()
-endif()
+function(kdeconnect_add_kcm plugin)
+    kcoreaddons_add_plugin(${plugin} ${ARGN} INSTALL_NAMESPACE kdeconnect/kcms)
+    install(FILES "${plugin}.qml" DESTINATION ${KDE_INSTALL_DATADIR}/kdeconnect)
+endfunction()

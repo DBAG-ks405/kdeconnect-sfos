@@ -14,20 +14,6 @@
 
 K_PLUGIN_CLASS_WITH_JSON(FindMyPhonePlugin, "kdeconnect_findmyphone.json")
 
-FindMyPhonePlugin::FindMyPhonePlugin(QObject* parent, const QVariantList& args) : KdeConnectPlugin(parent, args)
-{
-}
-
-FindMyPhonePlugin::~FindMyPhonePlugin()
-{
-}
-
-bool FindMyPhonePlugin::receivePacket(const NetworkPacket& np)
-{
-    Q_UNUSED(np);
-    return false;
-}
-
 void FindMyPhonePlugin::ring()
 {
     NetworkPacket np(PACKET_TYPE_FINDMYPHONE_REQUEST);
@@ -36,8 +22,8 @@ void FindMyPhonePlugin::ring()
 
 QString FindMyPhonePlugin::dbusPath() const
 {
-    return QString::fromLatin1("/modules/kdeconnect/devices/") + device()->id() + QString::fromLatin1("/findmyphone");
+    return QLatin1String("/modules/kdeconnect/devices/%1/findmyphone").arg(device()->id());
 }
 
 #include "findmyphoneplugin.moc"
-
+#include "moc_findmyphoneplugin.cpp"

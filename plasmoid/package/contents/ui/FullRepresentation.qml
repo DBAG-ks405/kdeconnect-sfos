@@ -4,18 +4,22 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-import QtQuick 2.4
-import QtQuick.Controls 2.4
-import org.kde.plasma.core 2.0 as PlasmaCore
-import org.kde.plasma.components 2.0 as PlasmaComponents
-import org.kde.plasma.extras 2.0 as PlasmaExtras
-import org.kde.kdeconnect 1.0 as KdeConnect
-import QtQuick.Layouts 1.9
-import org.kde.kquickcontrolsaddons 2.0
+import QtQuick
+import QtQuick.Controls
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.extras as PlasmaExtras
+import org.kde.kdeconnect as KdeConnect
+import QtQuick.Layouts
+import org.kde.kquickcontrolsaddons
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
+import org.kde.config as KConfig
 
-Item {
+PlasmaExtras.Representation {
     id: kdeconnect
     property alias devicesModel: devicesView.model
+    collapseMarginsHint: true
 
     KdeConnect.DevicesModel {
         id: allDevicesModel
@@ -25,33 +29,29 @@ Item {
         displayFilter: KdeConnect.DevicesModel.Paired
     }
 
-    /*
-    //Startup arguments
-    PlasmaComponents.Label {
-        visible: (startupArguments.length > 0)
-        text: (""+startupArguments)
-        anchors.fill: parent
-    }
-    */
-
-    PlasmaExtras.ScrollArea {
+    PlasmaComponents3.ScrollView {
         id: dialogItem
         anchors.fill: parent
 
-        ListView {
+        contentItem: ListView {
             id: devicesView
-            anchors.fill: parent
-            delegate: DeviceDelegate { }
+            spacing: Kirigami.Units.smallSpacing
+
+            delegate: DeviceDelegate {
+                width: parent.width
+            }
 
             PlasmaExtras.PlaceholderMessage {
-                // For optimal label and button sizing
-                width: units.gridUnit * 20
+                width: parent.width - Kirigami.Units.gridUnit * 2
                 anchors.centerIn: parent
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.margins: units.largeSpacing
+                visible: devicesView.count === 0
 
-                visible: devicesView.count == 0
+                iconName: {
+                    if (pairedDevicesModel.count >= 0) {
+                        return pairedDevicesModel.count === 0 ? "edit-none" : "network-disconnect";
+                    }
+                    return "kdeconnect";
+                }
 
                 text: {
                     if (pairedDevicesModel.count >= 0) {
@@ -61,15 +61,15 @@ Item {
                     }
                 }
                 helpfulAction: Action {
-                    text: pairedDevicesModel.count == 0 ? i18n("Pair a Device...") : i18n("Configure...")
-                    icon.name: pairedDevicesModel.count == 0 ? "list-add" : "configure"
-                    onTriggered: KdeConnect.DaemonDbusInterface.openConfiguration()
-                    enabled: KCMShell.authorize("kcm_kdeconnect.desktop").length > 0
+                    text: i18n("Pair a Device...")
+                    icon.name: "list-add"
+                    onTriggered: KCMUtils.KCMLauncher.openSystemSettings("kcm_kdeconnect")
+                    enabled: pairedDevicesModel.count == 0 && KConfig.KAuthorized.authorizeControlModule("kcm_kdeconnect")
                 }
 
-                PlasmaComponents.Button {
-                    Layout.leftMargin: units.largeSpacing * 3
-                    Layout.rightMargin: units.largeSpacing * 3
+                PlasmaComponents3.Button {
+                    Layout.leftMargin: Kirigami.Units.gridUnit * 3
+                    Layout.rightMargin: Kirigami.Units.gridUnit * 3
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
                     visible: allDevicesModel.count === 0
@@ -77,9 +77,9 @@ Item {
                     onClicked: Qt.openUrlExternally("https://play.google.com/store/apps/details?id=org.kde.kdeconnect_tp")
                 }
 
-                PlasmaComponents.Button {
-                    Layout.leftMargin: units.largeSpacing * 3
-                    Layout.rightMargin: units.largeSpacing * 3
+                PlasmaComponents3.Button {
+                    Layout.leftMargin: Kirigami.Units.gridUnit * 3
+                    Layout.rightMargin: Kirigami.Units.gridUnit * 3
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
                     visible: allDevicesModel.count === 0

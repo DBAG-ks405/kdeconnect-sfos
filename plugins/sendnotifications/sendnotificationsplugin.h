@@ -4,12 +4,9 @@
  * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
  */
 
-#ifndef SENDNOTIFICATIONSPLUGIN_H
-#define SENDNOTIFICATIONSPLUGIN_H
+#pragma once
 
 #include "core/kdeconnectplugin.h"
-
-#define PACKET_TYPE_NOTIFICATION QStringLiteral("kdeconnect.notification")
 
 /*
  * This class is just a proxy for NotificationsDbusInterface
@@ -19,21 +16,14 @@
 class NotificationsDbusInterface;
 class NotificationsListener;
 
-class SendNotificationsPlugin
-    : public KdeConnectPlugin
+class SendNotificationsPlugin : public KdeConnectPlugin
 {
     Q_OBJECT
 
 public:
-    explicit SendNotificationsPlugin(QObject* parent, const QVariantList& args);
+    explicit SendNotificationsPlugin(QObject *parent, const QVariantList &args);
     ~SendNotificationsPlugin() override;
-    
-    bool receivePacket(const NetworkPacket& np) override;
-    void connected() override;
 
 protected:
-    NotificationsListener* notificationsListener;
-
+    NotificationsListener *notificationsListener;
 };
-
-#endif
