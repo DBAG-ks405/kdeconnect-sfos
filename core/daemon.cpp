@@ -27,6 +27,7 @@
 #include "backends/linkprovider.h"
 #include "backends/loopback/loopbacklinkprovider.h"
 #include "device.h"
+#include "qtcompat_p.h"
 
 static Daemon *s_instance = nullptr;
 

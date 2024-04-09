@@ -141,8 +141,8 @@ struct DeviceInfo {
                           np.get<QString>(QStringLiteral("deviceName")),
                           DeviceType::FromString(np.get<QString>(QStringLiteral("deviceType"))),
                           np.get<int>(QStringLiteral("protocolVersion"), -1),
-                          QSet<QString>(incomingCapabilities.begin(), incomingCapabilities.end()),
-                          QSet<QString>(outgoingCapabilities.begin(), outgoingCapabilities.end()));
+                          incomingCapabilities.toSet(),
+                          outgoingCapabilities.toSet());
     }
 };
 

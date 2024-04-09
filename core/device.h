@@ -94,8 +94,6 @@ public:
 
     QHostAddress getLocalIpAddress() const;
 
-    bool waitsForPairing() const;
-
 public Q_SLOTS:
     /// sends a @p np packet to the device
     /// virtual for testing purposes.

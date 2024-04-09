@@ -36,6 +36,7 @@
 #include "dbushelper.h"
 #include "kdeconnectconfig.h"
 #include "landevicelink.h"
+#include "qtcompat_p.h"
 
 static const int MAX_UNPAIRED_CONNECTIONS = 42;
 static const int MAX_REMEMBERED_IDENTITY_PACKETS = 42;
@@ -63,7 +64,7 @@ LanLinkProvider::LanLinkProvider(bool testMode)
 
     m_udpSocket.setProxy(QNetworkProxy::NoProxy);
 
-    connect(&m_udpSocket, &QAbstractSocket::errorOccurred, [](QAbstractSocket::SocketError socketError) {
+    connect(&m_udpSocket, QOverload<QAbstractSocket::SocketError>::of(&QAbstractSocket::error), [](QAbstractSocket::SocketError socketError) {
         qWarning() << "Error sending UDP packet:" << socketError;
     });
 
@@ -311,7 +312,7 @@ void LanLinkProvider::udpBroadcastReceived()
         m_receivedIdentityPackets[socket].np = receivedPacket;
         m_receivedIdentityPackets[socket].sender = sender;
         connect(socket, &QAbstractSocket::connected, this, &LanLinkProvider::tcpSocketConnected);
-        connect(socket, &QAbstractSocket::errorOccurred, this, &LanLinkProvider::connectError);
+        connect(socket, QOverload<QAbstractSocket::SocketError>::of(&QAbstractSocket::error), this, &LanLinkProvider::connectError);
         connect(socket, &QObject::destroyed, this, [this, socket]() {
             delete m_receivedIdentityPackets.take(socket).np;
         });
@@ -345,7 +346,7 @@ void LanLinkProvider::tcpSocketConnected()
         return;
     }
 
-    disconnect(socket, &QAbstractSocket::errorOccurred, this, &LanLinkProvider::connectError);
+    disconnect(socket, QOverload<QAbstractSocket::SocketError>::of(&QAbstractSocket::error), this, &LanLinkProvider::connectError);
 
     configureSocket(socket);
 
@@ -372,7 +373,7 @@ void LanLinkProvider::tcpSocketConnected()
 
         connect(socket, &QSslSocket::encrypted, this, &LanLinkProvider::encrypted);
 
-        connect(socket, &QSslSocket::sslErrors, this, &LanLinkProvider::sslErrors);
+        connect(socket, QOverload<const QList<QSslError> &>::of(&QSslSocket::sslErrors), this, &LanLinkProvider::sslErrors);
 
         socket->startServerEncryption();
     } else {
@@ -518,7 +519,7 @@ void LanLinkProvider::dataReceived()
     connect(socket, &QSslSocket::encrypted, this, &LanLinkProvider::encrypted);
 
     if (isDeviceTrusted) {
-        connect(socket, &QSslSocket::sslErrors, this, &LanLinkProvider::sslErrors);
+        connect(socket, QOverload<const QList<QSslError> &>::of(&QSslSocket::sslErrors), this, &LanLinkProvider::sslErrors);
     }
 
     socket->startClientEncryption();
@@ -605,9 +606,14 @@ void LanLinkProvider::configureSocket(QSslSocket *socket)
 #endif
 }
 
+static QString commonName(QSslCertificate cert) {
+    auto commonName = cert.subjectInfo(QSslCertificate::CommonName);
+    return commonName.isEmpty() ? QString() : commonName.constFirst();
+}
+
 void LanLinkProvider::addLink(QSslSocket *socket, const DeviceInfo &deviceInfo)
 {
-    QString certDeviceId = socket->peerCertificate().subjectDisplayName();
+    QString certDeviceId = commonName(socket->peerCertificate());
     DBusHelper::filterNonExportableCharacters(certDeviceId);
     if (deviceInfo.id != certDeviceId) {
         socket->disconnectFromHost();

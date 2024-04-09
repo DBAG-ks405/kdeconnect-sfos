@@ -9,8 +9,8 @@ ecm_qt_declare_logging_category(kdeconnectfileitemaction
     EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (fileitemaction)")
 target_link_libraries(
     kdeconnectfileitemaction
-    KF6::KIOWidgets
-    KF6::I18n
+    KF5::KIOWidgets
+    KF5::I18n
     kdeconnectinterfaces
     kdeconnectcore
 )

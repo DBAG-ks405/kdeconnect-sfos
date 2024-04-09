@@ -133,8 +133,8 @@ DeviceInfo KdeConnectConfig::deviceInfo()
                       name(),
                       deviceType(),
                       NetworkPacket::s_protocolVersion,
-                      QSet(incoming.begin(), incoming.end()),
-                      QSet(outgoing.begin(), outgoing.end()));
+                      incoming.toSet(),
+                      outgoing.toSet());
 }
 
 QDir KdeConnectConfig::baseConfigDir()

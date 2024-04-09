@@ -8,12 +8,12 @@ ecm_qt_declare_logging_category(kdeconnectd
     EXPORT kdeconnect-kde DESCRIPTION "kdeconnect (daemon)")
 target_link_libraries(kdeconnectd
     kdeconnectcore kdeconnectversion
-    KF6::KIOWidgets
-    KF6::DBusAddons
-    KF6::Notifications
-    KF6::I18n
-    KF6::WindowSystem
-    Qt::Widgets)
+    KF5::KIOWidgets
+    KF5::DBusAddons
+    KF5::Notifications
+    KF5::I18n
+    KF5::WindowSystem
+    Qt5::Widgets)
 
 ecm_mark_nongui_executable(kdeconnectd)
 

@@ -7,7 +7,7 @@
 #ifndef LANLINKPROVIDER_H
 #define LANLINKPROVIDER_H
 
-#include <QNetworkInformation>
+#include <QNetworkConfigurationManager>
 #include <QObject>
 #include <QSslSocket>
 #include <QTcpServer>

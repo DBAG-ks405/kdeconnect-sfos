@@ -14,7 +14,7 @@ add_subdirectory(backends/loopback)
 
 option(BLUETOOTH_ENABLED "Bluetooth support for kdeconnect" OFF)
 if(BLUETOOTH_ENABLED)
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Bluetooth)
+    find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS Bluetooth)
     add_subdirectory(backends/bluetooth)
 endif()
 
@@ -42,7 +42,6 @@ target_sources(kdeconnectcore PRIVATE
     sslhelper.cpp
     core_debug.cpp
     notificationserverinfo.cpp
-    openconfig.cpp
 )
 ecm_qt_declare_logging_category(kdeconnectcore
     HEADER kdeconnect_debug.h
@@ -57,15 +56,13 @@ find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 
 target_link_libraries(kdeconnectcore
 PUBLIC
-    Qt::Network
-    KF6::CoreAddons
-    KF6::KIOCore
-    KF6::KIOGui
+    Qt5::Network
+    KF5::CoreAddons
     OpenSSL::Crypto
 PRIVATE
-    Qt::DBus
-    KF6::I18n
-    KF6::ConfigCore
+    Qt5::DBus
+    KF5::I18n
+    KF5::ConfigCore
 )
 
 if(WIN32)
@@ -74,7 +71,7 @@ endif()
 
 if (BLUETOOTH_ENABLED)
     target_compile_definitions(kdeconnectcore PRIVATE -DKDECONNECT_BLUETOOTH)
-    target_link_libraries(kdeconnectcore PRIVATE Qt6::Bluetooth)
+    target_link_libraries(kdeconnectcore PRIVATE Qt5::Bluetooth)
 endif()
 
 if (LOOPBACK_ENABLED)

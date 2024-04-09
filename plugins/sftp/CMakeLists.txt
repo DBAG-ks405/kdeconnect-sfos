@@ -17,9 +17,9 @@ endif()
 kdeconnect_add_plugin(kdeconnect_sftp SOURCES ${kdeconnect_sftp_SRCS})
 target_link_libraries(kdeconnect_sftp
     kdeconnectcore
-    Qt::DBus
-    KF6::I18n
-    KF6::KIOFileWidgets
-    KF6::KIOWidgets
-    KF6::Notifications
+    Qt5::DBus
+    KF5::I18n
+    KF5::KIOFileWidgets
+    KF5::KIOWidgets
+    KF5::Notifications
 )

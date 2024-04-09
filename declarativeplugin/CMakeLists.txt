@@ -21,10 +21,10 @@ if(UNIX AND NOT APPLE)
         ${WaylandProtocols_DATADIR}/unstable/relative-pointer/relative-pointer-unstable-v1.xml)
 
     target_sources(kdeconnectdeclarativeplugin PRIVATE ${wayland_SRCS})
-    target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Wayland::Client Qt::WaylandClient Qt::GuiPrivate)
+    target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Wayland::Client Qt5::WaylandClient Qt5::GuiPrivate)
     target_sources(kdeconnectdeclarativeplugin PUBLIC pointerlockerwayland.cpp)
 endif()
 
-target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Qt::Quick kdeconnectinterfaces kdeconnectcore)
+target_link_libraries(kdeconnectdeclarativeplugin PRIVATE Qt5::Quick kdeconnectinterfaces kdeconnectcore)
 
 ecm_finalize_qml_module(kdeconnectdeclarativeplugin DESTINATION ${KDE_INSTALL_QMLDIR})

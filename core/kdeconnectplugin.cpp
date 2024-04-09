@@ -25,7 +25,7 @@ KdeConnectPlugin::KdeConnectPlugin(QObject *parent, const QVariantList &args)
     d->m_pluginName = args.at(1).toString();
 
     const QStringList cap = args.at(2).toStringList();
-    d->m_outgoingCapabilties = QSet(cap.begin(), cap.end());
+    d->m_outgoingCapabilties = cap.toSet();
     d->iconName = args.at(3).toString();
 }
 

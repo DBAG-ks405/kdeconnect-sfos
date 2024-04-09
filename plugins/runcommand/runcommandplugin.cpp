@@ -15,12 +15,10 @@
 #include <QSettings>
 
 #include <KShell>
-#include <kcmutils_version.h>
 
 #include <core/daemon.h>
 #include <core/device.h>
 #include <core/networkpacket.h>
-#include <core/openconfig.h>
 
 #include "plugin_runcommand_debug.h"
 
@@ -59,9 +57,6 @@ void RunCommandPlugin::receivePacket(const NetworkPacket &np)
 #else
         QProcess::startDetached(QStringLiteral(COMMAND), QStringList{QStringLiteral(ARGS), commandJson[QStringLiteral("command")].toString()});
 #endif
-    } else if (np.has(QStringLiteral("setup"))) {
-        OpenConfig oc;
-        oc.openConfiguration(device()->id(), QStringLiteral("kdeconnect_runcommand"));
     }
 }
 

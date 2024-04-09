@@ -7,6 +7,7 @@
 
 #include "sslhelper.h"
 #include "core_debug.h"
+#include <memory>
 
 extern "C" {
 #include <openssl/bn.h>

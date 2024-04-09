@@ -24,10 +24,10 @@ target_include_directories(kdeconnectsmshelper PUBLIC ${CMAKE_SOURCE_DIR})
 
 target_link_libraries(kdeconnectsmshelper
     PUBLIC
-    Qt::Core
-    Qt::DBus
-    KF6::People
-    Qt::Qml
+    Qt5::Core
+    Qt5::DBus
+    KF5::People
+    Qt5::Qml
     kdeconnectinterfaces
 )
 
@@ -59,14 +59,14 @@ target_link_libraries(kdeconnect-sms PRIVATE
     kdeconnectsmshelper
     kdeconnectinterfaces
     kdeconnectversion
-    Qt::Quick
-    Qt::QuickControls2
-    Qt::Widgets
-    KF6::CoreAddons
-    KF6::DBusAddons
-    KF6::I18n
-    KF6::People
-    KF6::KCMUtils
+    Qt5::Quick
+    Qt5::QuickControls2
+    Qt5::Widgets
+    KF5::CoreAddons
+    KF5::DBusAddons
+    KF5::I18n
+    KF5::People
+    KF5::KCMUtils
     )
 
 install(TARGETS kdeconnect-sms ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

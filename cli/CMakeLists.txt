@@ -7,8 +7,8 @@ target_link_libraries(kdeconnect-cli
     kdeconnectinterfaces
     kdeconnectcore
     kdeconnectversion
-    KF6::CoreAddons
-    KF6::I18n
+    KF5::CoreAddons
+    KF5::I18n
 )
 
 install(TARGETS kdeconnect-cli ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

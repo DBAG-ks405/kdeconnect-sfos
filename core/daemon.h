@@ -10,6 +10,7 @@
 #include <QMap>
 #include <QObject>
 #include <QSet>
+#include <memory>
 
 #include "device.h"
 #include "kdeconnectcore_export.h"

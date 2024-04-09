@@ -9,13 +9,14 @@ function(geninterface source_file output_basename)
         set(xml_file ${source_file})
     else()
         set(xml_file ${CMAKE_CURRENT_BINARY_DIR}/${output_basename}.xml)
-        qt_generate_dbus_interface(${source_file} ${xml_file})
+        qt5_generate_dbus_interface(${source_file} ${xml_file})
     endif()
 
     # Fixes "redefinition of 'MediaPlayer2' as different kind of symbol"
     set_source_files_properties(${xml_file} PROPERTIES NO_NAMESPACE true)
 
-    qt_add_dbus_interface(generated_sources ${xml_file} ${output_basename})
+    qt5_add_dbus_interface(generated_sources ${xml_file} ${output_basename})
+    set_property(SOURCE ${output_basename}.h PROPERTY SKIP_AUTOMOC ON)
 
     # Hack to append clazy:skip to generated files
     set(fake_file ${output_basename}_replaced)

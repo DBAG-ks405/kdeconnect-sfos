@@ -3,7 +3,7 @@ kdeconnect_add_plugin(kdeconnect_mousepad SOURCES mousepadplugin.cpp abstractrem
 if(UNIX AND NOT APPLE)
     target_sources(kdeconnect_mousepad PUBLIC waylandremoteinput.cpp ${SRCS})
     target_sources(kdeconnect_mousepad PRIVATE ${wayland_SRCS})
-    target_link_libraries(kdeconnect_mousepad Wayland::Client Qt::WaylandClient PkgConfig::XkbCommon)
+    target_link_libraries(kdeconnect_mousepad Wayland::Client Qt5::WaylandClient PkgConfig::XkbCommon)
 
     if (WITH_X11)
         find_package(LibFakeKey REQUIRED)
@@ -21,7 +21,7 @@ endif()
 
 configure_file(config-mousepad.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-mousepad.h)
 
-target_link_libraries(kdeconnect_mousepad kdeconnectcore kdeconnectinterfaces Qt::Gui KF6::I18n)
+target_link_libraries(kdeconnect_mousepad kdeconnectcore kdeconnectinterfaces Qt5::Gui KF5::I18n)
 
 if (WIN32)
     target_sources(kdeconnect_mousepad PUBLIC windowsremoteinput.cpp)
@@ -29,7 +29,7 @@ endif()
 
 if(WITH_X11)
     target_sources(kdeconnect_mousepad PUBLIC x11remoteinput.cpp)
-    target_link_libraries(kdeconnect_mousepad Qt6::GuiPrivate ${X11_LIBRARIES} ${XTEST_LIBRARIES} ${LibFakeKey_LIBRARIES})
+    target_link_libraries(kdeconnect_mousepad Qt5::GuiPrivate ${X11_LIBRARIES} ${XTEST_LIBRARIES} ${LibFakeKey_LIBRARIES})
 endif()
 
 if (APPLE)

@@ -38,8 +38,6 @@ void RemoteCommandsPlugin::receivePacket(const NetworkPacket &np)
             // TODO: Workaround for GSConnect -> upstream to GSConnect
             setCommands(QJsonDocument::fromVariant(np.get<QVariantMap>(QStringLiteral("commandList"))).toJson(QJsonDocument::Compact));
         }
-        
-        return true;
     }
 }
 
@@ -51,7 +49,7 @@ void RemoteCommandsPlugin::connected()
 
 QString RemoteCommandsPlugin::dbusPath() const
 {
-    return QLatin1String("/modules/kdeconnect/devices/%1/remotecommands").arg(device()->id());
+    return QStringLiteral("/modules/kdeconnect/devices/%1/remotecommands").arg(device()->id());
 }
 
 void RemoteCommandsPlugin::setCommands(const QByteArray &cmds)

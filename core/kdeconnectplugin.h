@@ -15,6 +15,8 @@
 #include "kdeconnectpluginconfig.h"
 #include "networkpacket.h"
 
+#define K_PLUGIN_CLASS_WITH_JSON(classname,jsonFile) K_PLUGIN_FACTORY_WITH_JSON(classname ## Factory, jsonFile, registerPlugin<classname >();)
+
 struct KdeConnectPluginPrivate;
 
 class KDECONNECTCORE_EXPORT KdeConnectPlugin : public QObject

@@ -17,20 +17,20 @@ kdeconnect_add_plugin(kdeconnect_systemvolume SOURCES ${kdeconnect_systemvolume_
 if(WIN32)
     target_link_libraries(kdeconnect_systemvolume
         kdeconnectcore
-        Qt::Core
+        Qt5::Core
         ole32
     )
 elseif(APPLE)
     target_link_libraries(kdeconnect_systemvolume
         kdeconnectcore
-        Qt::Core
+        Qt5::Core
         "-framework CoreAudio"
         "-framework CoreFoundation"
     )
 else()
     target_link_libraries(kdeconnect_systemvolume
         kdeconnectcore
-        Qt::Core
-        KF6::PulseAudioQt
+        Qt5::Core
+        KF5::PulseAudioQt
     )
 endif()

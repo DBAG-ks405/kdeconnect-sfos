@@ -1,16 +1,17 @@
 kdeconnect_add_plugin(kdeconnect_runcommand SOURCES runcommandplugin.cpp)
 target_link_libraries(kdeconnect_runcommand
     kdeconnectcore
-    Qt::DBus
-    KF6::KCMUtils
-    KF6::I18n)
+    Qt5::DBus
+    KF5::I18n)
 
 #----------------------
-kdeconnect_add_kcm(kdeconnect_runcommand_config SOURCES runcommand_config.cpp)
-target_link_libraries(kdeconnect_runcommand_config
-    kdeconnectcore
-    kdeconnectpluginkcm
-    KF6::I18n
-    KF6::CoreAddons
-    KF6::ConfigWidgets
-)
+if(NOT SAILFISHOS)
+    kdeconnect_add_kcm(kdeconnect_runcommand_config SOURCES runcommand_config.cpp)
+    target_link_libraries(kdeconnect_runcommand_config
+        kdeconnectcore
+        kdeconnectpluginkcm
+        KF5::I18n
+        KF5::CoreAddons
+        KF5::ConfigWidgets
+    )
+endif()

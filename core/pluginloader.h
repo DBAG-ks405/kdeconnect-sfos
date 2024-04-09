@@ -37,6 +37,7 @@ private:
     PluginLoader();
 
     QHash<QString, KPluginMetaData> plugins;
+    QHash<QString, KPluginFactory*> pluginsFactories;
 };
 
 #endif

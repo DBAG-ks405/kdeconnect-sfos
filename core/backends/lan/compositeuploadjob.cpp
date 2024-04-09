@@ -11,6 +11,7 @@
 #include <KLocalizedString>
 #include <core_debug.h>
 #include <daemon.h>
+#include "qtcompat_p.h"
 
 CompositeUploadJob::CompositeUploadJob(const QString &deviceId, bool displayNotification)
     : KCompositeJob()
@@ -90,14 +91,14 @@ void CompositeUploadJob::startNextSubJob()
     m_currentJobSendPayloadSize = 0;
     emitDescription(m_currentJob->getNetworkPacket().get<QString>(QStringLiteral("filename")));
 
-    connect(m_currentJob, &UploadJob::processedAmountChanged, this, &CompositeUploadJob::slotProcessedAmount);
+    connect(m_currentJob, SIGNAL(processedAmount(KJob*,KJob::Unit,qulonglong)), this, SLOT(slotProcessedAmount(KJob*,KJob::Unit,qulonglong)));
 
     // Already done by KCompositeJob
     // connect(m_currentJob, &KJob::result, this, &CompositeUploadJob::slotResult);
 
     // TODO: Create a copy of the networkpacket that can be re-injected if sending via lan fails?
     NetworkPacket np = m_currentJob->getNetworkPacket();
-    np.setPayload(nullptr, np.payloadSize());
+    np.setPayload({}, np.payloadSize());
     np.setPayloadTransferInfo({{QStringLiteral("port"), m_port}});
     np.set<int>(QStringLiteral("numberOfFiles"), m_totalJobs);
     np.set<quint64>(QStringLiteral("totalPayloadSize"), m_totalPayloadSize);
@@ -134,7 +135,7 @@ void CompositeUploadJob::newConnection()
     connect(m_socket, &QSslSocket::disconnected, this, [this]() {
         m_socket->close();
     });
-    connect(m_socket, &QAbstractSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error) {
+    connect(m_socket, QOverload<QAbstractSocket::SocketError>::of(&QAbstractSocket::error), this, [this](QAbstractSocket::SocketError error) {
         qCDebug(KDECONNECT_CORE) << "Error in socket occurred" << error;
         // Do not close the socket because when android closes the socket (share is cancelled) closing the socket leads to a cyclic socketError and eventually a
         // segv
@@ -143,7 +144,7 @@ void CompositeUploadJob::newConnection()
 
         m_running = false;
     });
-    connect(m_socket, &QSslSocket::sslErrors, this, [this](const QList<QSslError> &errors) {
+    connect(m_socket, QOverload<const QList<QSslError> &>::of(&QSslSocket::sslErrors), this, [this](const QList<QSslError> &errors) {
         qCDebug(KDECONNECT_CORE) << "Received ssl errors" << errors;
         m_socket->close();
         setError(SslError);

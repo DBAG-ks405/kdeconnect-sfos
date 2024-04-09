@@ -39,7 +39,7 @@ void UploadJob::start()
         return;
     }
 
-    connect(m_input.data(), &QIODevice::aboutToClose, this, &UploadJob::aboutToClose);
+    connect(m_input.data(), &QIODevice::aboutToClose, this, &UploadJob::disconnected);
 
     bytesUploaded = 0;
     setProcessedAmount(Bytes, bytesUploaded);
@@ -75,6 +75,7 @@ void UploadJob::encryptedBytesWritten(qint64 /*bytes*/)
 
 void UploadJob::disconnected()
 {
+    m_socket->disconnectFromHost();
     emitResult();
 }
 

@@ -4,12 +4,12 @@ add_library(kdeconnectpluginkcm kdeconnectpluginkcm.cpp)
 target_link_libraries(kdeconnectpluginkcm
 PUBLIC
     kdeconnectcore
-    KF6::KCMUtils
+    KF5::KCMUtils
 PRIVATE
-    Qt::DBus
-    Qt::Gui
-    KF6::I18n
-    KF6::ConfigCore
+    Qt5::DBus
+    Qt5::Gui
+    KF5::I18n
+    KF5::ConfigCore
 )
 
 set_target_properties(kdeconnectpluginkcm PROPERTIES

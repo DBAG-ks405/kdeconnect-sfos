@@ -44,7 +44,7 @@ void RemoteControlPlugin::scroll(int x, int y)
 
 QString RemoteControlPlugin::dbusPath() const
 {
-    return QLatin1String("/modules/kdeconnect/devices/%1/remotecontrol").arg(device()->id());
+    return QStringLiteral("/modules/kdeconnect/devices/%1/remotecontrol").arg(device()->id());
 }
 
 #include "moc_remotecontrolplugin.cpp"

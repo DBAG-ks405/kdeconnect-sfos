@@ -15,6 +15,7 @@
 #include <QHostInfo>
 #include <QNetworkInterface>
 #include <QSocketNotifier>
+#include "qtcompat_p.h"
 
 namespace MdnsWrapper
 {
@@ -216,7 +217,7 @@ int Discoverer::listenForQueryResponses()
     // Start listening on all sockets
     for (int socket : std::as_const(sockets)) {
         QSocketNotifier *socketNotifier = new QSocketNotifier(socket, QSocketNotifier::Read);
-        QObject::connect(socketNotifier, &QSocketNotifier::activated, [this](QSocketDescriptor socket) {
+        QObject::connect(socketNotifier, &QSocketNotifier::activated, [this](int socket) {
             MdnsService discoveredService;
 
             static char buffer[2048];
@@ -586,7 +587,7 @@ static int service_callback(int sock,
 // Thus we only need to open one socket for each address family
 int Announcer::listenForQueries()
 {
-    auto callback = [this](QSocketDescriptor socket) {
+    auto callback = [this](int socket) {
         static char buffer[2048];
         mdns_socket_listen(socket, buffer, sizeof(buffer), service_callback, &self);
     };

@@ -11,12 +11,12 @@ target_link_libraries(kdeconnect-handler
     kdeconnectinterfaces
     kdeconnectcore
     kdeconnectversion
-    Qt::Widgets
-    KF6::CoreAddons
-    KF6::ConfigWidgets
-    KF6::DBusAddons
-    KF6::I18n
-    KF6::KIOCore KF6::KIOFileWidgets KF6::KIOWidgets
+    Qt5::Widgets
+    KF5::CoreAddons
+    KF5::ConfigWidgets
+    KF5::DBusAddons
+    KF5::I18n
+    KF5::KIOCore KF5::KIOFileWidgets KF5::KIOWidgets
 )
 
 install(TARGETS kdeconnect-handler ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

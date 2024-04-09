@@ -25,9 +25,16 @@ PluginLoader *PluginLoader::instance()
 
 PluginLoader::PluginLoader()
 {
-    const QVector<KPluginMetaData> data = KPluginMetaData::findPlugins(QStringLiteral("kdeconnect"));
-    for (const KPluginMetaData &metadata : data) {
-        plugins[metadata.pluginId()] = metadata;
+    const QVector<QStaticPlugin> staticPlugins = QPluginLoader::staticPlugins();
+    for (auto& staticPlugin : staticPlugins) {
+        QJsonObject jsonMetadata = staticPlugin.metaData().value(QStringLiteral("MetaData")).toObject();
+        KPluginMetaData metadata(jsonMetadata, QString());
+        if (metadata.serviceTypes().contains(QStringLiteral("KdeConnect/Plugin"))) {
+            plugins.insert(metadata.pluginId(), metadata);
+            pluginsFactories.insert(
+                metadata.pluginId(),
+                qobject_cast<KPluginFactory*>(staticPlugin.instance()));
+        }
     }
 }
 
@@ -54,14 +61,15 @@ KdeConnectPlugin *PluginLoader::instantiatePluginForDevice(const QString &plugin
         return nullptr;
     }
 
-    const QStringList outgoingInterfaces = data.value(QStringLiteral("X-KdeConnect-OutgoingPacketType"), QStringList());
+    const QStringList outgoingInterfaces = KPluginMetaData::readStringList(data.rawData(), QStringLiteral("X-KdeConnect-OutgoingPacketType"));
     const QVariantList args{QVariant::fromValue<Device *>(device), pluginName, outgoingInterfaces, data.iconName()};
 
-    if (auto result = KPluginFactory::instantiatePlugin<KdeConnectPlugin>(data, device, args)) {
+    KPluginFactory* factory = pluginsFactories.value(pluginName);
+    if (auto result = factory->create<KdeConnectPlugin>(device, args)) {
         qCDebug(KDECONNECT_CORE) << "Loaded plugin:" << data.pluginId();
-        return result.plugin;
+        return result;
     } else {
-        qCDebug(KDECONNECT_CORE) << "Error loading plugin" << result.errorText;
+        qCDebug(KDECONNECT_CORE) << "Error loading plugin";
         return nullptr;
     }
 }
@@ -70,8 +78,7 @@ QStringList PluginLoader::incomingCapabilities() const
 {
     QSet<QString> ret;
     for (const KPluginMetaData &service : plugins) {
-        QStringList rawValues = service.value(QStringLiteral("X-KdeConnect-SupportedPacketType"), QStringList());
-        ret += QSet<QString>(rawValues.begin(), rawValues.end());
+        ret += KPluginMetaData::readStringList(service.rawData(), QStringLiteral("X-KdeConnect-SupportedPacketType")).toSet();
     }
     return ret.values();
 }
@@ -80,8 +87,7 @@ QStringList PluginLoader::outgoingCapabilities() const
 {
     QSet<QString> ret;
     for (const KPluginMetaData &service : plugins) {
-        QStringList rawValues = service.value(QStringLiteral("X-KdeConnect-OutgoingPacketType"), QStringList());
-        ret += QSet<QString>(rawValues.begin(), rawValues.end());
+        ret += KPluginMetaData::readStringList(service.rawData(), QStringLiteral("X-KdeConnect-OutgoingPacketType")).toSet();
     }
     return ret.values();
 }
@@ -109,9 +115,11 @@ QSet<QString> PluginLoader::pluginsForCapabilities(const QSet<QString> &incoming
 
         bool capabilitiesEmpty = (pluginIncomingCapabilities.isEmpty() && pluginOutgoingCapabilities.isEmpty());
         if (!capabilitiesEmpty) {
-            bool capabilitiesIntersect = (outgoing.intersects(QSet(pluginIncomingCapabilities.begin(), pluginIncomingCapabilities.end()))
-                                          || incoming.intersects(QSet(pluginOutgoingCapabilities.begin(), pluginOutgoingCapabilities.end())));
-
+            QSet<QString> commonIncoming = incoming;
+            commonIncoming.intersect(pluginOutgoingCapabilities.toSet());
+            QSet<QString> commonOutgoing = outgoing;
+            commonOutgoing.intersect(pluginIncomingCapabilities.toSet());
+            bool capabilitiesIntersect = (!commonIncoming.isEmpty() || !commonOutgoing.isEmpty());
             if (!capabilitiesIntersect) {
                 qCDebug(KDECONNECT_CORE) << "Not loading plugin" << service.pluginId() << "because device doesn't support it";
                 continue;

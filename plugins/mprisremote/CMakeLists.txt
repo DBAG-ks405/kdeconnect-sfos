@@ -8,5 +8,5 @@ target_sources(kdeconnect_mprisremote PRIVATE
 )
 target_link_libraries(kdeconnect_mprisremote
     kdeconnectcore
-    Qt::DBus
+    Qt5::DBus
 )

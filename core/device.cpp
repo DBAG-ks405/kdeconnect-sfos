@@ -25,6 +25,7 @@
 #include "kdeconnectplugin.h"
 #include "networkpacket.h"
 #include "pluginloader.h"
+#include "qtcompat_p.h"
 
 class Device::DevicePrivate
 {
@@ -63,7 +64,7 @@ Device::Device(QObject *parent, const QString &id)
 
     d->m_pairingHandler = new PairingHandler(this, PairState::Paired);
     const auto supported = PluginLoader::instance()->getPluginList();
-    d->m_supportedPlugins = QSet(supported.begin(), supported.end()); // Assume every plugin is supported until we get the capabilities
+    d->m_supportedPlugins = supported.toSet(); // Assume every plugin is supported until we get the capabilities
 
     // Register in bus
     QDBusConnection::sessionBus().registerObject(dbusPath(), this, QDBusConnection::ExportScriptableContents | QDBusConnection::ExportAdaptors);
@@ -81,7 +82,7 @@ Device::Device(QObject *parent, DeviceLink *dl)
 
     d->m_pairingHandler = new PairingHandler(this, PairState::NotPaired);
     const auto supported = PluginLoader::instance()->getPluginList();
-    d->m_supportedPlugins = QSet(supported.begin(), supported.end()); // Assume every plugin is supported until we get the capabilities
+    d->m_supportedPlugins = supported.toSet(); // Assume every plugin is supported until we get the capabilities
 
     addLink(dl);
 
@@ -135,7 +136,7 @@ int Device::protocolVersion()
 
 QStringList Device::supportedPlugins() const
 {
-    return QList(d->m_supportedPlugins.cbegin(), d->m_supportedPlugins.cend());
+    return d->m_supportedPlugins.toList();
 }
 
 bool Device::hasPlugin(const QString &name) const
@@ -224,11 +225,6 @@ void Device::unpair()
 {
     qCDebug(KDECONNECT_CORE) << "Request unpairing";
     d->m_pairingHandler->unpair();
-}
-
-bool Device::waitsForPairing() const
-{
-    return d->m_waitsForPairing;
 }
 
 void Device::acceptPairing()

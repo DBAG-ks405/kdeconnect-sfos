@@ -8,8 +8,8 @@ set (RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE
 
 project(kdeconnect VERSION ${RELEASE_SERVICE_VERSION})
 
-set(KF_MIN_VERSION "5.240")
-set(QT_MIN_VERSION "6.6.0")
+set(KF_MIN_VERSION "5.36")
+set(QT_MIN_VERSION "5.6.0")
 
 find_package(ECM ${KF_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
@@ -53,13 +53,15 @@ set_package_properties(KF6Kirigami2 PROPERTIES
     TYPE RUNTIME
 )
 
-find_package(KF6KirigamiAddons 0.11 REQUIRED)
-set_package_properties(KF6KirigamiAddons PROPERTIES
-    TYPE REQUIRED
-    PURPOSE "Required runtime dependency (all the modules are required)"
-)
+if(NOT SAILFISHOS)
+    find_package(KF6KirigamiAddons 0.11 REQUIRED)
+    set_package_properties(KF6KirigamiAddons PROPERTIES
+        TYPE REQUIRED
+        PURPOSE "Required runtime dependency (all the modules are required)"
+    )
+endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT SAILFISHOS)
     option(WITH_X11 "Build with X11 support" ON)
     option(WITH_PULSEAUDIO "Build with Pulseaudio support" ON)
 else()
@@ -67,21 +69,22 @@ else()
     set(WITH_PULSEAUDIO OFF)
 endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT SAILFISHOS)
+    message(STATUS "BAD " SAILFISHOS)
     find_package(KF6Package REQUIRED)
     if (WITH_PULSEAUDIO)
         find_package(KF6PulseAudioQt REQUIRED)
     endif()
     find_package(QtWaylandScanner REQUIRED)
     find_package(Wayland 1.9 REQUIRED Client)
-    find_package(Qt6 REQUIRED COMPONENTS WaylandClient)
+    find_package(Qt5 REQUIRED COMPONENTS WaylandClient)
     find_package(WaylandProtocols REQUIRED)
     pkg_check_modules(XkbCommon IMPORTED_TARGET xkbcommon)
     find_package(PkgConfig QUIET REQUIRED)
     pkg_check_modules(DBus REQUIRED IMPORTED_TARGET dbus-1)
 endif()
 
-if (NOT WIN32)
+if (NOT WIN32 AND NOT SAILFISHOS)
     find_package(KF6StatusNotifierItem ${KF_MIN_VERSION} REQUIRED)
 endif()
 
@@ -90,9 +93,14 @@ ecm_find_qmlmodule(QtQuick.Particles 2.0)
 
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING -DQT_NO_KEYWORDS -DQT_NO_CAST_FROM_ASCII)
 
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick QuickControls2 Network Multimedia)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS I18n ConfigWidgets DBusAddons IconThemes Notifications
-    KIO KCMUtils Service Solid Kirigami People WindowSystem GuiAddons DocTools)
+if(NOT SAILFISHOS)
+    find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick QuickControls2 Network Multimedia)
+    find_package(KF5 ${KF_MIN_VERSION} REQUIRED COMPONENTS I18n ConfigWidgets DBusAddons IconThemes Notifications
+        KIO KCMUtils Service Solid Kirigami People WindowSystem GuiAddons DocTools)
+else()
+    find_package(Qt5 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus Quick Network Multimedia)
+    find_package(KF5 ${KF_MIN_VERSION} REQUIRED COMPONENTS I18n CoreAddons Config)
+endif()
 
 if (WIN32)
     get_filename_component(WINDOWS_KITS_DIR
@@ -107,36 +115,40 @@ add_subdirectory(core)
 add_subdirectory(plugins)
 add_subdirectory(interfaces)
 
-find_package(KF6QQC2DesktopStyle ${KF_MIN_VERSION} REQUIRED)
-set_package_properties(KF6QQC2DesktopStyle PROPERTIES TYPE RUNTIME)
+if(NOT SAILFISHOS)
+    find_package(KF6QQC2DesktopStyle ${KF_MIN_VERSION} REQUIRED)
+    set_package_properties(KF6QQC2DesktopStyle PROPERTIES TYPE RUNTIME)
 
-add_subdirectory(icons)
-add_subdirectory(data)
-add_subdirectory(cli)
-add_subdirectory(declarativeplugin)
+    add_subdirectory(icons)
+    add_subdirectory(data)
+    add_subdirectory(cli)
+    add_subdirectory(declarativeplugin)
 
-add_subdirectory(kcm)
-add_subdirectory(kcmplugin)
-add_subdirectory(daemon)
-add_subdirectory(app)
-add_subdirectory(indicator)
-add_subdirectory(urlhandler)
-add_subdirectory(nautilus-extension)
-add_subdirectory(fileitemactionplugin)
-add_subdirectory(smsapp)
-add_subdirectory(settings)
+    add_subdirectory(kcm)
+    add_subdirectory(kcmplugin)
+    add_subdirectory(daemon)
+    add_subdirectory(app)
+    add_subdirectory(indicator)
+    add_subdirectory(urlhandler)
+    add_subdirectory(nautilus-extension)
+    add_subdirectory(fileitemactionplugin)
+    add_subdirectory(smsapp)
+    add_subdirectory(settings)
+endif()
 
-if(NOT WIN32 AND NOT APPLE)
+if(NOT WIN32 AND NOT APPLE AND NOT SAILFISHOS)
     add_subdirectory(kio)
     add_subdirectory(plasmoid)
 endif()
 
-add_subdirectory(doc)
-kdoctools_install(po)
+if(NOT SAILFISHOS)
+    add_subdirectory(doc)
+    kdoctools_install(po)
+endif()
 
 ki18n_install(po)
 
-if(BUILD_TESTING)
+if(BUILD_TESTING AND NOT SAILFISHOS)
     add_subdirectory(tests)
 endif()
 

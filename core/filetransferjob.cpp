@@ -14,7 +14,6 @@
 #include <QNetworkAccessManager>
 #include <qalgorithms.h>
 
-#include <KFileUtils>
 #include <KLocalizedString>
 
 FileTransferJob::FileTransferJob(const NetworkPacket *np, const QUrl &destination)
@@ -43,17 +42,17 @@ FileTransferJob::FileTransferJob(const NetworkPacket *np, const QUrl &destinatio
 void FileTransferJob::start()
 {
     if (m_destination.isLocalFile() && QFile::exists(m_destination.toLocalFile())) {
-        if (m_autoRename) {
-            QFileInfo fileInfo(m_destination.toLocalFile());
-            QString path = fileInfo.path();
-            QString fileName = fileInfo.fileName();
-            m_destination.setPath(path + QStringLiteral("/") + KFileUtils::suggestName(QUrl(path), fileName), QUrl::DecodedMode);
-        } else {
+        // TODO: if (m_autoRename) {
+            //QFileInfo fileInfo(m_destination.toLocalFile());
+            //QString path = fileInfo.path();
+            //QString fileName = fileInfo.fileName();
+            //m_destination.setPath(path + QStringLiteral("/") + KFileUtils::suggestName(QUrl(path), fileName), QUrl::DecodedMode);
+        //} else {
             setError(2);
             setErrorText(i18n("Filename already present"));
             emitResult();
             return;
-        }
+        //}
     }
     QMetaObject::invokeMethod(this, "doStart", Qt::QueuedConnection);
     // qCDebug(KDECONNECT_CORE) << "FileTransferJob start";
@@ -94,7 +93,8 @@ void FileTransferJob::startTransfer()
 
         m_written = bytesSent;
     });
-    connect(m_reply, &QNetworkReply::errorOccurred, this, &FileTransferJob::transferFailed);
+    connect(m_reply, static_cast<void (QNetworkReply::*)(QNetworkReply::NetworkError)>(&QNetworkReply::error),
+            this, &FileTransferJob::transferFailed);
     connect(m_reply, &QNetworkReply::finished, this, &FileTransferJob::transferFinished);
 }
 

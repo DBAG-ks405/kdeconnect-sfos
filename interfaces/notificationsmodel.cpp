@@ -12,6 +12,7 @@
 #include <dbushelper.h>
 
 #include "interfaces_debug.h"
+#include "qtcompat_p.h"
 
 NotificationsModel::NotificationsModel(QObject *parent)
     : QAbstractListModel(parent)
