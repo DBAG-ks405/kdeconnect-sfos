@@ -27,12 +27,20 @@ PluginLoader::PluginLoader()
 {
     const QVector<QStaticPlugin> staticPlugins = QPluginLoader::staticPlugins();
     for (auto& staticPlugin : staticPlugins) {
-        QJsonObject jsonMetadata = staticPlugin.metaData().value(QStringLiteral("MetaData")).toObject();
-        KPluginMetaData metadata(jsonMetadata, QString());
-        if (metadata.serviceTypes().contains(QStringLiteral("KdeConnect/Plugin"))) {
-            plugins.insert(metadata.pluginId(), metadata);
+        QJsonObject pluginMetadata = staticPlugin.metaData();
+        QJsonObject jsonMetadata = pluginMetadata.value(QStringLiteral("MetaData")).toObject();
+        if (jsonMetadata.contains(QStringLiteral("X-KdeConnect-OutgoingPacketType"))
+                || jsonMetadata.contains(QStringLiteral("X-KdeConnect-SupportedPacketType"))) {
+            QString pluginId = pluginMetadata.value(QStringLiteral("className")).toString();
+            pluginId.chop(7 + 6);
+
+            auto kplugin = jsonMetadata.value(QStringLiteral("KPlugin")).toObject();
+            kplugin.insert(QStringLiteral("Id"), pluginId);
+            jsonMetadata.insert(QStringLiteral("KPlugin"), kplugin);
+
+            plugins.insert(pluginId, KPluginMetaData(jsonMetadata, QString()));
             pluginsFactories.insert(
-                metadata.pluginId(),
+                pluginId,
                 qobject_cast<KPluginFactory*>(staticPlugin.instance()));
         }
     }
@@ -129,6 +137,6 @@ QSet<QString> PluginLoader::pluginsForCapabilities(const QSet<QString> &incoming
         // If we get here, the plugin can be loaded
         ret += service.pluginId();
     }
-
+qCDebug(KDECONNECT_CORE) << "Loaded" << ret << "for"<< incoming << outgoing;
     return ret;
 }
