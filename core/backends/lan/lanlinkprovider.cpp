@@ -551,11 +551,12 @@ void LanLinkProvider::configureSslSocket(QSslSocket *socket, const QString &devi
         QSslCertificate certificate = KdeConnectConfig::instance().getTrustedDeviceCertificate(deviceId);
         sslConfig.setCaCertificates({certificate});
         sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
+        socket->setPeerVerifyName(certificate.subjectInfo(QSslCertificate::CommonName).constFirst());
     } else {
         sslConfig.setPeerVerifyMode(QSslSocket::QueryPeer);
+        socket->setPeerVerifyName(deviceId);
     }
     socket->setSslConfiguration(sslConfig);
-    socket->setPeerVerifyName(deviceId);
 
     // Usually SSL errors are only bad for trusted devices. Uncomment this section to log errors in any case, for debugging.
     // QObject::connect(socket, static_cast<void (QSslSocket::*)(const QList<QSslError>&)>(&QSslSocket::sslErrors), [](const QList<QSslError>& errors)
