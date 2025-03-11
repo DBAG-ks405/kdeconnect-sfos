@@ -7,6 +7,7 @@
 #ifndef UPLOADJOB_H
 #define UPLOADJOB_H
 
+#include <array>
 #include <KJob>
 
 #include "server.h"
@@ -34,13 +35,17 @@ private:
     qint64 bytesUploading;
     qint64 bytesUploaded;
 
+    std::array<char, 32 * 1024> m_buffer;
+    size_t m_bufferStart;
+    size_t m_bufferEnd;
+
     const static quint16 MIN_PORT = 1739;
     const static quint16 MAX_PORT = 1764;
 
 private Q_SLOTS:
     void uploadNextPacket();
     void encryptedBytesWritten(qint64 bytes);
-    void disconnected();
+    void onDisconnected();
 };
 
 #endif // UPLOADJOB_H
