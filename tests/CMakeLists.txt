@@ -14,6 +14,7 @@ set(kdeconnect_libraries
     Qt5::Test
 )
 
+ecm_add_test(protocolv8test.cpp LINK_LIBRARIES kdeconnectcore Qt5::Test Qt5::Network)
 ecm_add_test(pluginloadtest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 ecm_add_test(sendfiletest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
 ecm_add_test(smshelpertest.cpp LINK_LIBRARIES ${kdeconnect_libraries})

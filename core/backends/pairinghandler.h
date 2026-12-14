@@ -28,6 +28,11 @@ public:
         return m_pairState;
     }
 
+    qint64 pairingTimestamp() const
+    {
+        return m_pairingTimestamp;
+    }
+
 public Q_SLOTS:
     bool requestPairing();
     bool acceptPairing();
@@ -44,6 +49,7 @@ private:
     void pairingDone();
 
     QTimer m_pairingTimeout;
+    qint64 m_pairingTimestamp = 0;
     Device *m_device;
     PairState m_pairState;
 

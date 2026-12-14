@@ -81,8 +81,12 @@ Device::Device(QObject *parent, DeviceLink *dl)
     d = new Device::DevicePrivate(dl->deviceInfo());
 
     d->m_pairingHandler = new PairingHandler(this, PairState::NotPaired);
-    const auto supported = PluginLoader::instance()->getPluginList();
-    d->m_supportedPlugins = supported.toSet(); // Assume every plugin is supported until we get the capabilities
+    if (!d->m_deviceInfo.incomingCapabilities.isEmpty() && !d->m_deviceInfo.outgoingCapabilities.isEmpty()) {
+        d->m_supportedPlugins = PluginLoader::instance()->pluginsForCapabilities(d->m_deviceInfo.incomingCapabilities, d->m_deviceInfo.outgoingCapabilities);
+    } else {
+        const auto supported = PluginLoader::instance()->getPluginList();
+        d->m_supportedPlugins = supported.toSet();
+    }
 
     addLink(dl);
 
@@ -272,6 +276,9 @@ void Device::pairingHandler_unpaired()
 void Device::addLink(DeviceLink *link)
 {
     if (d->m_deviceLinks.contains(link)) {
+        if (updateDeviceInfo(link->deviceInfo())) {
+            reloadPlugins();
+        }
         return;
     }
 
@@ -299,6 +306,12 @@ void Device::addLink(DeviceLink *link)
 bool Device::updateDeviceInfo(const DeviceInfo &newDeviceInfo)
 {
     bool hasChanges = false;
+    if (d->m_deviceInfo.protocolVersion != newDeviceInfo.protocolVersion) {
+        d->m_deviceInfo.protocolVersion = newDeviceInfo.protocolVersion;
+        if (isPaired()) {
+            KdeConnectConfig::instance().updateTrustedDeviceInfo(d->m_deviceInfo);
+        }
+    }
     if (d->m_deviceInfo.name != newDeviceInfo.name || d->m_deviceInfo.type != newDeviceInfo.type) {
         hasChanges = true;
         d->m_deviceInfo.name = newDeviceInfo.name;
@@ -315,6 +328,8 @@ bool Device::updateDeviceInfo(const DeviceInfo &newDeviceInfo)
         if (!newDeviceInfo.incomingCapabilities.isEmpty() && !newDeviceInfo.outgoingCapabilities.isEmpty()) {
             hasChanges = true;
             d->m_supportedPlugins = PluginLoader::instance()->pluginsForCapabilities(newDeviceInfo.incomingCapabilities, newDeviceInfo.outgoingCapabilities);
+            d->m_deviceInfo.incomingCapabilities = newDeviceInfo.incomingCapabilities;
+            d->m_deviceInfo.outgoingCapabilities = newDeviceInfo.outgoingCapabilities;
             qDebug() << "new capabilities for " << name();
         }
     }
@@ -449,6 +464,10 @@ QString Device::encryptionInfo() const
     QString result;
     const QCryptographicHash::Algorithm digestAlgorithm = QCryptographicHash::Algorithm::Sha256;
 
+    if (isPairRequested() || isPairRequestedByPeer()) {
+        result += i18n("Pairing verification code: %1\n", QString::fromLatin1(verificationKey()));
+    }
+
     QString localChecksum = QString::fromLatin1(KdeConnectConfig::instance().certificate().digest(digestAlgorithm).toHex());
     for (int i = 2; i < localChecksum.size(); i += 3) {
         localChecksum.insert(i, QLatin1Char(':')); // Improve readability
@@ -480,6 +499,10 @@ QByteArray Device::verificationKey() const
     QCryptographicHash hash(QCryptographicHash::Sha256);
     hash.addData(a);
     hash.addData(b);
+    if (isPairRequested() || isPairRequestedByPeer()) {
+        hash.addData(QByteArray::number(d->m_pairingHandler->pairingTimestamp()));
+        return hash.result().toHex().left(8).toUpper();
+    }
     return hash.result().toHex();
 }
 

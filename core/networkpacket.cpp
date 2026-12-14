@@ -30,7 +30,7 @@ QDebug operator<<(QDebug s, const NetworkPacket &pkg)
     return s.space();
 }
 
-const int NetworkPacket::s_protocolVersion = 7;
+const int NetworkPacket::s_protocolVersion = 8;
 
 NetworkPacket::NetworkPacket(const QString &type, const QVariantMap &body)
     : m_id(QString::number(QDateTime::currentMSecsSinceEpoch()))
@@ -45,7 +45,7 @@ QByteArray NetworkPacket::serialize() const
 {
     // Object -> QVariant
     QVariantMap variant;
-    variant.insert(QStringLiteral("id"), m_id);
+    variant.insert(QStringLiteral("id"), m_id.toLongLong());
     variant.insert(QStringLiteral("type"), m_type);
     variant.insert(QStringLiteral("body"), m_body);
 

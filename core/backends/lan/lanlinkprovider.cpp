@@ -223,24 +223,9 @@ void LanLinkProvider::sendUdpIdentityPacket(const QList<QHostAddress> &addresses
 
 void LanLinkProvider::sendUdpIdentityPacket(QUdpSocket &socket, const QList<QHostAddress> &addresses)
 {
-    DeviceInfo myDeviceInfo = KdeConnectConfig::instance().deviceInfo();
-    NetworkPacket identityPacket = myDeviceInfo.toIdentityPacket();
-    identityPacket.set(QStringLiteral("tcpPort"), m_tcpPort);
-    const QByteArray payload = identityPacket.serialize();
-
-    for (auto &address : addresses) {
-        qint64 bytes = socket.writeDatagram(payload, address, UDP_PORT);
-        if (bytes == -1 && socket.error() == QAbstractSocket::DatagramTooLargeError) {
-            // On macOS and FreeBSD, UDP broadcasts larger than MTU get dropped. See:
-            // https://opensource.apple.com/source/xnu/xnu-3789.1.32/bsd/netinet/ip_output.c.auto.html#:~:text=/*%20don%27t%20allow%20broadcast%20messages%20to%20be%20fragmented%20*/
-            // We remove the capabilities to reduce the size of the packet.
-            // This should only happen for broadcasts, so UDP packets sent from MDNS discoveries should still work.
-            qWarning() << "Identity packet to" << address << "got rejected because it was too large. Retrying without including the capabilities";
-            identityPacket.set(QStringLiteral("outgoingCapabilities"), QStringList());
-            identityPacket.set(QStringLiteral("incomingCapabilities"), QStringList());
-            const QByteArray smallPayload = identityPacket.serialize();
-            socket.writeDatagram(smallPayload, address, UDP_PORT);
-        }
+    const QByteArray payload = KdeConnectConfig::instance().deviceInfo().toUdpDiscoveryPacket(m_tcpPort).serialize();
+    for (const auto &address : addresses) {
+        socket.writeDatagram(payload, address, UDP_PORT);
     }
 }
 
@@ -269,8 +254,8 @@ void LanLinkProvider::udpBroadcastReceived()
             continue;
         }
 
-        if (receivedPacket->type() != PACKET_TYPE_IDENTITY) {
-            qCDebug(KDECONNECT_CORE) << "Received a UDP packet of wrong type" << receivedPacket->type();
+        if (!DeviceInfo::isValidDiscoveryPacket(*receivedPacket)) {
+            qCDebug(KDECONNECT_CORE) << "Received an invalid discovery packet" << receivedPacket->type();
             delete receivedPacket;
             continue;
         }
@@ -283,11 +268,19 @@ void LanLinkProvider::udpBroadcastReceived()
             continue;
         }
 
+        const int protocolVersion = receivedPacket->get<int>(QStringLiteral("protocolVersion"), 0);
+        if (protocolVersion < 8 || (KdeConnectConfig::instance().trustedDevices().contains(deviceId)
+                                    && protocolVersion < KdeConnectConfig::instance().getTrustedDeviceProtocolVersion(deviceId))) {
+            qCWarning(KDECONNECT_CORE) << "Ignoring old protocol version" << protocolVersion << "from" << deviceId;
+            delete receivedPacket;
+            continue;
+        }
+
         qint64 now = QDateTime::currentMSecsSinceEpoch();
         if (m_lastConnectionTime[deviceId] + MILLIS_DELAY_BETWEEN_CONNECTIONS_TO_SAME_DEVICE > now) {
-            qCDebug(KDECONNECT_CORE) << "Discarding second UPD packet from the same device" << deviceId << "received too quickly";
+            qCDebug(KDECONNECT_CORE) << "Discarding second UDP packet from the same device" << deviceId << "received too quickly";
             delete receivedPacket;
-            return;
+            continue;
         }
         m_lastConnectionTime[deviceId] = now;
 
@@ -328,8 +321,7 @@ void LanLinkProvider::connectError(QAbstractSocket::SocketError socketError)
 
     qCDebug(KDECONNECT_CORE) << "Socket error" << socketError;
     qCDebug(KDECONNECT_CORE) << "Fallback (1), try reverse connection (send udp packet)" << socket->errorString();
-    NetworkPacket np = KdeConnectConfig::instance().deviceInfo().toIdentityPacket();
-    np.set(QStringLiteral("tcpPort"), m_tcpPort);
+    NetworkPacket np = KdeConnectConfig::instance().deviceInfo().toUdpDiscoveryPacket(m_tcpPort);
     m_udpSocket.writeDatagram(np.serialize(), m_receivedIdentityPackets[socket].sender, UDP_PORT);
 
     // The socket we created didn't work, and we didn't manage
@@ -357,9 +349,9 @@ void LanLinkProvider::tcpSocketConnected()
     const QString &deviceId = receivedPacket->get<QString>(QStringLiteral("deviceId"));
     // qCDebug(KDECONNECT_CORE) << "tcpSocketConnected" << socket->isWritable();
 
-    // If network is on ssl, do not believe when they are connected, believe when handshake is completed
-    NetworkPacket np2 = KdeConnectConfig::instance().deviceInfo().toIdentityPacket();
-    socket->write(np2.serialize());
+    const int protocolVersion = receivedPacket->get<int>(QStringLiteral("protocolVersion"), 0);
+    NetworkPacket connectionPacket = KdeConnectConfig::instance().deviceInfo().toConnectionPacket(deviceId, protocolVersion);
+    socket->write(connectionPacket.serialize());
     bool success = socket->waitForBytesWritten();
 
     if (success) {
@@ -380,7 +372,8 @@ void LanLinkProvider::tcpSocketConnected()
         // The socket doesn't seem to work, so we can't create the connection.
 
         qCDebug(KDECONNECT_CORE) << "Fallback (2), try reverse connection (send udp packet)";
-        m_udpSocket.writeDatagram(np2.serialize(), m_receivedIdentityPackets[socket].sender, UDP_PORT);
+        const auto discovery = KdeConnectConfig::instance().deviceInfo().toUdpDiscoveryPacket(m_tcpPort);
+        m_udpSocket.writeDatagram(discovery.serialize(), m_receivedIdentityPackets[socket].sender, UDP_PORT);
 
         // Disconnect should trigger deleteLater, which should remove the socket from m_receivedIdentityPackets
         socket->disconnectFromHost();
@@ -397,15 +390,59 @@ void LanLinkProvider::encrypted()
 
     Q_ASSERT(socket->mode() != QSslSocket::UnencryptedMode);
 
-    NetworkPacket *identityPacket = m_receivedIdentityPackets[socket].np;
+    if (!m_receivedIdentityPackets.contains(socket)) {
+        socket->abort();
+        return;
+    }
 
-    DeviceInfo deviceInfo = DeviceInfo::FromIdentityPacketAndCert(*identityPacket, socket->peerCertificate());
+    const NetworkPacket *connectionPacket = m_receivedIdentityPackets[socket].np;
+    const QString expectedId = connectionPacket->get<QString>(QStringLiteral("deviceId"));
+    const int expectedVersion = connectionPacket->get<int>(QStringLiteral("protocolVersion"), 0);
+    if (KdeConnectConfig::instance().trustedDevices().contains(expectedId)
+        && socket->peerCertificate() != KdeConnectConfig::instance().getTrustedDeviceCertificate(expectedId)) {
+        qCWarning(KDECONNECT_CORE) << "Trusted device certificate does not match" << expectedId;
+        socket->abort();
+        return;
+    }
 
-    // We don't delete the socket because now it's owned by the LanDeviceLink
-    disconnect(socket, &QObject::destroyed, nullptr, nullptr);
-    delete m_receivedIdentityPackets.take(socket).np;
+    QTimer *timer = new QTimer(socket);
+    timer->setSingleShot(true);
+    timer->setInterval(3000);
+    connect(timer, &QTimer::timeout, socket, [socket] {
+        qCWarning(KDECONNECT_CORE) << "Timed out waiting for encrypted identity";
+        socket->abort();
+    });
+    timer->start();
 
-    addLink(socket, deviceInfo);
+    const auto readIdentity = [this, socket, timer, expectedId, expectedVersion] {
+        if (socket->bytesAvailable() > 8192) {
+            qCWarning(KDECONNECT_CORE) << "Encrypted identity packet too large";
+            socket->abort();
+            return;
+        }
+        if (!socket->canReadLine()) {
+            return;
+        }
+        NetworkPacket identity;
+        if (!NetworkPacket::unserialize(socket->readLine(), &identity) || !DeviceInfo::isValidIdentityPacket(identity)
+            || identity.get<QString>(QStringLiteral("deviceId")) != expectedId
+            || identity.get<int>(QStringLiteral("protocolVersion"), 0) != expectedVersion) {
+            qCWarning(KDECONNECT_CORE) << "Invalid or inconsistent encrypted identity";
+            socket->abort();
+            return;
+        }
+        disconnect(socket, &QIODevice::readyRead, this, nullptr);
+        timer->stop();
+        timer->deleteLater();
+        DeviceInfo deviceInfo = DeviceInfo::FromIdentityPacketAndCert(identity, socket->peerCertificate());
+        disconnect(socket, &QObject::destroyed, this, nullptr);
+        delete m_receivedIdentityPackets.take(socket).np;
+        addLink(socket, deviceInfo);
+    };
+    connect(socket, &QIODevice::readyRead, this, readIdentity);
+    socket->write(KdeConnectConfig::instance().deviceInfo().toIdentityPacket().serialize());
+    socket->flush();
+    readIdentity();
 }
 
 void LanLinkProvider::sslErrors(const QList<QSslError> &errors)
@@ -484,18 +521,28 @@ void LanLinkProvider::dataReceived()
 
     if (!success) {
         delete np;
+        socket->abort();
         return;
     }
 
-    if (np->type() != PACKET_TYPE_IDENTITY) {
-        qCWarning(KDECONNECT_CORE) << "LanLinkProvider/newConnection: Expected identity, received " << np->type();
+    const QString targetId = np->get<QString>(QStringLiteral("targetDeviceId"));
+    const int targetVersion = np->get<int>(QStringLiteral("targetProtocolVersion"), -1);
+    const int peerVersion = np->get<int>(QStringLiteral("protocolVersion"), 0);
+    const QString peerId = np->get<QString>(QStringLiteral("deviceId"));
+    const bool trusted = KdeConnectConfig::instance().trustedDevices().contains(peerId);
+    if (!DeviceInfo::isValidConnectionPacket(*np) || targetId != KdeConnectConfig::instance().deviceId()
+        || targetVersion != NetworkPacket::s_protocolVersion || peerVersion < 8
+        || (trusted && peerVersion < KdeConnectConfig::instance().getTrustedDeviceProtocolVersion(peerId))) {
+        qCWarning(KDECONNECT_CORE) << "Invalid or unsupported connection packet from" << peerId;
         delete np;
+        socket->abort();
         return;
     }
 
     if (m_receivedIdentityPackets.size() > MAX_REMEMBERED_IDENTITY_PACKETS) {
         qCWarning(KDECONNECT_CORE) << "Too many remembered identities, ignoring" << np->get<QString>(QStringLiteral("deviceId")) << "received via TCP";
         delete np;
+        socket->abort();
         return;
     }
 
@@ -632,10 +679,12 @@ void LanLinkProvider::addLink(QSslSocket *socket, const DeviceInfo &deviceInfo)
         deviceLink = linkIterator.value();
         if (deviceLink->deviceInfo().certificate != deviceInfo.certificate) {
             qWarning() << "LanLink was asked to replace a socket but the certificate doesn't match, aborting";
+            socket->abort();
+            socket->deleteLater();
             return;
         }
         // qCDebug(KDECONNECT_CORE) << "Reusing link to" << deviceId;
-        deviceLink->reset(socket);
+        deviceLink->reset(socket, deviceInfo);
     } else {
         deviceLink = new LanDeviceLink(deviceInfo, this, socket);
         // Socket disconnection will now be handled by LanDeviceLink

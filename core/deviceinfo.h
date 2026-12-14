@@ -8,6 +8,7 @@
 #define DEVICE_INFO_H
 
 #include "networkpacket.h"
+#include <QRegularExpression>
 #include <QSet>
 #include <QSslCertificate>
 #include <QString>
@@ -119,7 +120,55 @@ struct DeviceInfo {
     {
     }
 
-    NetworkPacket toIdentityPacket()
+    NetworkPacket toUdpDiscoveryPacket(int tcpPort) const
+    {
+        NetworkPacket np(PACKET_TYPE_IDENTITY);
+        np.set(QStringLiteral("deviceId"), id);
+        np.set(QStringLiteral("deviceName"), name);
+        np.set(QStringLiteral("protocolVersion"), protocolVersion);
+        np.set(QStringLiteral("tcpPort"), tcpPort);
+        return np;
+    }
+
+    NetworkPacket toConnectionPacket(const QString &targetDeviceId, int targetProtocolVersion) const
+    {
+        NetworkPacket np(PACKET_TYPE_IDENTITY);
+        np.set(QStringLiteral("deviceId"), id);
+        np.set(QStringLiteral("deviceName"), name);
+        np.set(QStringLiteral("protocolVersion"), protocolVersion);
+        np.set(QStringLiteral("targetDeviceId"), targetDeviceId);
+        np.set(QStringLiteral("targetProtocolVersion"), targetProtocolVersion);
+        return np;
+    }
+
+    static bool isValidDeviceId(const QString &id)
+    {
+        static const QRegularExpression pattern(QStringLiteral("^[a-zA-Z0-9_-]{32,38}$"));
+        return pattern.match(id).hasMatch();
+    }
+
+    static QString filterName(QString name)
+    {
+        static const QRegularExpression invalid(QStringLiteral("[\"',;:.!?()\\[\\]<>]"));
+        return name.remove(invalid).left(32);
+    }
+
+    static bool isValidDiscoveryPacket(const NetworkPacket &np)
+    {
+        return np.type() == PACKET_TYPE_IDENTITY && isValidDeviceId(np.get<QString>(QStringLiteral("deviceId")));
+    }
+
+    static bool isValidConnectionPacket(const NetworkPacket &np)
+    {
+        return isValidDiscoveryPacket(np) && isValidDeviceId(np.get<QString>(QStringLiteral("targetDeviceId")));
+    }
+
+    static bool isValidIdentityPacket(const NetworkPacket &np)
+    {
+        return isValidDiscoveryPacket(np) && !filterName(np.get<QString>(QStringLiteral("deviceName"))).isEmpty();
+    }
+
+    NetworkPacket toIdentityPacket() const
     {
         NetworkPacket np(PACKET_TYPE_IDENTITY);
         np.set(QStringLiteral("deviceId"), id);
@@ -138,7 +187,7 @@ struct DeviceInfo {
 
         return DeviceInfo(np.get<QString>(QStringLiteral("deviceId")),
                           certificate,
-                          np.get<QString>(QStringLiteral("deviceName")),
+                          filterName(np.get<QString>(QStringLiteral("deviceName"))),
                           DeviceType::FromString(np.get<QString>(QStringLiteral("deviceType"))),
                           np.get<int>(QStringLiteral("protocolVersion"), -1),
                           incomingCapabilities.toSet(),

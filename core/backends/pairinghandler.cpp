@@ -9,6 +9,7 @@
 #include "core_debug.h"
 
 #include <KLocalizedString>
+#include <QDateTime>
 
 PairingHandler::PairingHandler(Device *parent, PairState initialState)
     : QObject(parent)
@@ -22,32 +23,44 @@ PairingHandler::PairingHandler(Device *parent, PairState initialState)
 
 void PairingHandler::packetReceived(const NetworkPacket &np)
 {
-    m_pairingTimeout.stop();
     bool wantsPair = np.get<bool>(QStringLiteral("pair"));
     if (wantsPair) {
         switch (m_pairState) {
         case PairState::Requested:
+            m_pairingTimeout.stop();
             pairingDone();
             break;
         case PairState::RequestedByPeer:
             qCDebug(KDECONNECT_CORE) << "Ignoring second pairing request before the first one timed out";
             break;
         case PairState::Paired:
-        case PairState::NotPaired:
+        case PairState::NotPaired: {
+            if (!np.has(QStringLiteral("timestamp"))) {
+                qCWarning(KDECONNECT_CORE) << "Ignoring pairing request without timestamp";
+                break;
+            }
+            const qint64 timestamp = np.get<qint64>(QStringLiteral("timestamp"), -1);
+            const qint64 now = QDateTime::currentDateTimeUtc().toMSecsSinceEpoch() / 1000;
+            if (timestamp < now - 1800 || timestamp > now + 1800) {
+                qCWarning(KDECONNECT_CORE) << "Ignoring pairing request with invalid timestamp";
+                if (m_pairState == PairState::NotPaired) {
+                    Q_EMIT pairingFailed(i18n("Device clocks are out of sync"));
+                }
+                break;
+            }
             if (m_pairState == PairState::Paired) {
-                qWarning() << "Received pairing request from a device we already trusted.";
-                // It would be nice to auto-accept the pairing request here, but since the pairing accept and pairing request
-                // messages are identical, this could create an infinite loop if both devices are "accepting" each other pairs.
-                // Instead, unpair and handle as if "NotPaired".
                 m_pairState = PairState::NotPaired;
                 Q_EMIT unpaired();
             }
+            m_pairingTimestamp = timestamp;
             m_pairState = PairState::RequestedByPeer;
             m_pairingTimeout.start();
             Q_EMIT incomingPairRequest();
             break;
         }
+        }
     } else { // wantsPair == false
+        m_pairingTimeout.stop();
         qCDebug(KDECONNECT_CORE) << "Unpair request received";
         switch (m_pairState) {
         case PairState::NotPaired:
@@ -72,7 +85,6 @@ bool PairingHandler::requestPairing()
 
     if (m_pairState == PairState::Paired) {
         qWarning() << m_device->name() << ": requestPairing was called on an already paired device.";
-        Q_EMIT pairingFailed(i18n("%1: Already paired", m_device->name()));
         return false;
     }
     if (m_pairState == PairState::RequestedByPeer) {
@@ -89,7 +101,8 @@ bool PairingHandler::requestPairing()
 
     m_pairingTimeout.start();
 
-    NetworkPacket np(PACKET_TYPE_PAIR, {{QStringLiteral("pair"), true}});
+    m_pairingTimestamp = QDateTime::currentDateTimeUtc().toMSecsSinceEpoch() / 1000;
+    NetworkPacket np(PACKET_TYPE_PAIR, {{QStringLiteral("pair"), true}, {QStringLiteral("timestamp"), m_pairingTimestamp}});
     const bool success = m_device->sendPacket(np);
     if (!success) {
         m_pairingTimeout.stop();
@@ -102,6 +115,13 @@ bool PairingHandler::requestPairing()
 
 bool PairingHandler::acceptPairing()
 {
+    if (m_pairState == PairState::Paired) {
+        return true;
+    }
+    if (m_pairState != PairState::RequestedByPeer) {
+        qWarning() << "Cannot accept pairing without a pairing request";
+        return false;
+    }
     m_pairingTimeout.stop();
     NetworkPacket np(PACKET_TYPE_PAIR, {{QStringLiteral("pair"), true}});
     const bool success = m_device->sendPacket(np);
@@ -126,6 +146,7 @@ void PairingHandler::cancelPairing()
 
 void PairingHandler::unpair()
 {
+    m_pairingTimeout.stop();
     m_pairState = PairState::NotPaired;
     NetworkPacket np(PACKET_TYPE_PAIR, {{QStringLiteral("pair"), false}});
     m_device->sendPacket(np);

@@ -155,6 +155,7 @@ void KdeConnectConfig::addTrustedDevice(const DeviceInfo &deviceInfo)
     d->m_trustedDevices->beginGroup(deviceInfo.id);
     d->m_trustedDevices->setValue(QStringLiteral("name"), deviceInfo.name);
     d->m_trustedDevices->setValue(QStringLiteral("type"), deviceInfo.type.toString());
+    d->m_trustedDevices->setValue(QStringLiteral("protocolVersion"), deviceInfo.protocolVersion);
     QString certString = QString::fromLatin1(deviceInfo.certificate.toPem());
     d->m_trustedDevices->setValue(QStringLiteral("certificate"), certString);
     d->m_trustedDevices->endGroup();
@@ -173,6 +174,7 @@ void KdeConnectConfig::updateTrustedDeviceInfo(const DeviceInfo &deviceInfo)
     d->m_trustedDevices->beginGroup(deviceInfo.id);
     d->m_trustedDevices->setValue(QStringLiteral("name"), deviceInfo.name);
     d->m_trustedDevices->setValue(QStringLiteral("type"), deviceInfo.type.toString());
+    d->m_trustedDevices->setValue(QStringLiteral("protocolVersion"), deviceInfo.protocolVersion);
     d->m_trustedDevices->endGroup();
     d->m_trustedDevices->sync();
 }
@@ -185,6 +187,14 @@ QSslCertificate KdeConnectConfig::getTrustedDeviceCertificate(const QString &id)
     return QSslCertificate(certString.toLatin1());
 }
 
+int KdeConnectConfig::getTrustedDeviceProtocolVersion(const QString &id)
+{
+    d->m_trustedDevices->beginGroup(id);
+    const int version = d->m_trustedDevices->value(QStringLiteral("protocolVersion"), 0).toInt();
+    d->m_trustedDevices->endGroup();
+    return version;
+}
+
 DeviceInfo KdeConnectConfig::getTrustedDevice(const QString &id)
 {
     d->m_trustedDevices->beginGroup(id);
@@ -194,10 +204,11 @@ DeviceInfo KdeConnectConfig::getTrustedDevice(const QString &id)
     QString name = d->m_trustedDevices->value(QStringLiteral("name"), QLatin1String("unnamed")).toString();
     QString typeString = d->m_trustedDevices->value(QStringLiteral("type"), QLatin1String("unknown")).toString();
     DeviceType type = DeviceType::FromString(typeString);
+    int protocolVersion = d->m_trustedDevices->value(QStringLiteral("protocolVersion"), 0).toInt();
 
     d->m_trustedDevices->endGroup();
 
-    return DeviceInfo(id, certificate, name, type);
+    return DeviceInfo(id, certificate, name, type, protocolVersion);
 }
 
 void KdeConnectConfig::removeTrustedDevice(const QString &deviceId)

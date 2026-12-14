@@ -19,8 +19,6 @@ MdnsDiscovery::MdnsDiscovery(LanLinkProvider *lanLinkProvider)
 {
     KdeConnectConfig &config = KdeConnectConfig::instance();
     mdnsAnnouncer.putTxtRecord(QStringLiteral("id"), config.deviceId());
-    mdnsAnnouncer.putTxtRecord(QStringLiteral("name"), config.name());
-    mdnsAnnouncer.putTxtRecord(QStringLiteral("type"), config.deviceType().toString());
     mdnsAnnouncer.putTxtRecord(QStringLiteral("protocol"), QString::number(NetworkPacket::s_protocolVersion));
 
     connect(&mdnsDiscoverer, &MdnsWrapper::Discoverer::serviceFound, this, [lanLinkProvider](const MdnsWrapper::Discoverer::MdnsService &service) {

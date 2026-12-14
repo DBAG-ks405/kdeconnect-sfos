@@ -7,6 +7,7 @@
 #include "landevicelink.h"
 
 #include <KLocalizedString>
+#include <QTimer>
 
 #include "backends/linkprovider.h"
 #include "core_debug.h"
@@ -19,11 +20,12 @@ LanDeviceLink::LanDeviceLink(const DeviceInfo &deviceInfo, LanLinkProvider *pare
     , m_socket(nullptr)
     , m_deviceInfo(deviceInfo)
 {
-    reset(socket);
+    reset(socket, deviceInfo);
 }
 
-void LanDeviceLink::reset(QSslSocket *socket)
+void LanDeviceLink::reset(QSslSocket *socket, const DeviceInfo &deviceInfo)
 {
+    m_deviceInfo = deviceInfo;
     if (m_socket) {
         disconnect(m_socket, &QAbstractSocket::disconnected, this, &QObject::deleteLater);
         delete m_socket;
@@ -34,6 +36,10 @@ void LanDeviceLink::reset(QSslSocket *socket)
 
     connect(socket, &QAbstractSocket::disconnected, this, &QObject::deleteLater);
     connect(socket, &QAbstractSocket::readyRead, this, &LanDeviceLink::dataReceived);
+    // Packets may already be buffered after the encrypted identity.
+    if (socket->bytesAvailable()) {
+        QTimer::singleShot(0, this, &LanDeviceLink::dataReceived);
+    }
 }
 
 QHostAddress LanDeviceLink::hostAddress() const
